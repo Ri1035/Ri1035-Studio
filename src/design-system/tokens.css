@@ -1,0 +1,168 @@
+@layer theme, base, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+/* ============================================================================
+ * Ri1035-Studio 统一设计令牌（Sketch 工作室美学 · 亮/暗双色语义变量）
+ * 特点：极克制中性灰画布、锐利 1px 边框、毛玻璃浮层、暖琥珀品牌点缀
+ * ============================================================================ */
+
+:root,
+:root[data-theme='light'] {
+  --sk-chrome: #f5f5f7;
+  --sk-canvas: #eaeAEF;
+  --sk-canvas-dot: rgba(20, 20, 28, 0.09);
+  --sk-surface: #ffffff;
+  --sk-surface-2: #f2f2f5;
+  --sk-surface-3: #e7e7ec;
+  --sk-glass: rgba(251, 251, 253, 0.86);
+  --sk-border: rgba(20, 20, 24, 0.085);
+  --sk-border-strong: rgba(20, 20, 24, 0.16);
+  --sk-divider: rgba(20, 20, 24, 0.065);
+
+  --sk-text: #151518;
+  --sk-text-2: #555562;
+  --sk-text-3: #868694;
+
+  --sk-accent: #e57a00;
+  --sk-accent-bright: #f5921d;
+  --sk-accent-hover: #d16d00;
+  --sk-accent-soft: rgba(229, 122, 0, 0.11);
+  --sk-accent-ring: rgba(229, 122, 0, 0.28);
+  --sk-accent-fg: #ffffff;
+
+  --sk-blue: #0071e3;
+  --sk-blue-soft: rgba(0, 113, 227, 0.1);
+  --sk-ok: #0f7b53;
+  --sk-ok-soft: rgba(15, 123, 83, 0.11);
+  --sk-warn: #b35c00;
+  --sk-warn-soft: rgba(179, 92, 0, 0.11);
+  --sk-err: #d92d20;
+  --sk-err-soft: rgba(217, 45, 32, 0.1);
+
+  --sk-checker-a: #f7f7f9;
+  --sk-checker-b: #e6e6ec;
+
+  --sk-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --sk-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.055), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --sk-shadow-md: 0 12px 30px rgba(0, 0, 0, 0.09), 0 2px 6px rgba(0, 0, 0, 0.04);
+  --sk-shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.16), 0 4px 12px rgba(0, 0, 0, 0.06);
+
+  --sk-r-xs: 6px;
+  --sk-r-sm: 8px;
+  --sk-r-md: 11px;
+  --sk-r-lg: 15px;
+  --sk-r-xl: 20px;
+  --sk-r-pill: 999px;
+
+  --sk-topbar-h: 52px;
+  --sk-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter',
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
+  --sk-mono: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+}
+
+:root[data-theme='dark'] {
+  --sk-chrome: #18181b;
+  --sk-canvas: #111113;
+  --sk-canvas-dot: rgba(255, 255, 255, 0.075);
+  --sk-surface: #202024;
+  --sk-surface-2: #28282d;
+  --sk-surface-3: #323238;
+  --sk-glass: rgba(24, 24, 27, 0.86);
+  --sk-border: rgba(255, 255, 255, 0.09);
+  --sk-border-strong: rgba(255, 255, 255, 0.17);
+  --sk-divider: rgba(255, 255, 255, 0.065);
+
+  --sk-text: #f3f3f6;
+  --sk-text-2: #a3a3b0;
+  --sk-text-3: #71717f;
+
+  --sk-accent: #ff9f1a;
+  --sk-accent-bright: #ffb340;
+  --sk-accent-hover: #ffad38;
+  --sk-accent-soft: rgba(255, 159, 26, 0.15);
+  --sk-accent-ring: rgba(255, 159, 26, 0.34);
+  --sk-accent-fg: #14120f;
+
+  --sk-blue: #3b9eff;
+  --sk-blue-soft: rgba(59, 158, 255, 0.15);
+  --sk-ok: #34d399;
+  --sk-ok-soft: rgba(52, 211, 153, 0.14);
+  --sk-warn: #fbbf24;
+  --sk-warn-soft: rgba(251, 191, 36, 0.14);
+  --sk-err: #f87171;
+  --sk-err-soft: rgba(248, 113, 113, 0.14);
+
+  --sk-checker-a: #1c1c20;
+  --sk-checker-b: #25252b;
+
+  --sk-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.32);
+  --sk-shadow-sm: 0 3px 10px rgba(0, 0, 0, 0.38);
+  --sk-shadow-md: 0 14px 36px rgba(0, 0, 0, 0.5);
+  --sk-shadow-lg: 0 28px 68px rgba(0, 0, 0, 0.65);
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+  }
+
+  body {
+    font-family: var(--sk-font);
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--sk-text);
+    background: var(--sk-chrome);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: 'tnum' 1;
+    overflow-x: hidden;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+    background: none;
+    border: 0;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--sk-border-strong);
+    border-radius: 99px;
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "oxc"],
+  "ignorePatterns": [
+    "public/**",
+    "dist/**",
+    "scripts/verify/**",
+    "src/engines/vector/core/**",
+    "src/engines/ai/ai-runtime.js",
+    "src/engines/ai/ai-upscale.js",
+    "src/engines/ai/ai-matte.js"
+  ],
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/only-export-components": ["warn", { "allowConstantExport": true }]
+  }
+}

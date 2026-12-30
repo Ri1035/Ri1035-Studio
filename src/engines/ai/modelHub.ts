@@ -1,0 +1,184 @@
+/**
+ * 全站统一按需外挂 AI 模型中心（首屏 0 字节下载，共享 Cloudflare R2 与浏览器 Cache Storage）。
+ * 统一纳管：
+ *  1) AI 2× 超分去噪（2.30 MB · WebGPU 优先 / WASM 回退 · R2 桶 A）
+ *  2) IS-Net 复杂背景抠图（42.4 MB · WASM SIMD · R2 桶 A，矢量/图标/图片批处理三处共用）
+ *  3) LaMa 精细消除（208 MB · 多核 WASM SIMD · R2 桶 B + HF 镜像，M2 框选消除接入）
+ */
+
+export type AiModelId = 'upscale' | 'matte' | 'lama'
+
+export interface AiModelDescriptor {
+  id: AiModelId
+  name: string
+  sizeLabel: string
+  bytesEstimate: number
+  license: string
+  backendHint: string
+  scope: string
+  cacheName: string
+  cacheUrl: string
+  downloadUrl: string
+  contentType: string
+}
+
+export interface AiModelStatus {
+  id: AiModelId
+  cached: boolean
+  cachedBytes: number
+}
+
+export const AI_R2_VECTOR_ROOT = 'https://pub-fd9dfde9afe14a91be8d1ec991954f07.r2.dev/'
+export const AI_R2_ERASER_ROOT = 'https://pub-28dc9380f7924f1c8c373137944c8a38.r2.dev/'
+
+export const AI_MODELS: readonly AiModelDescriptor[] = [
+  {
+    id: 'upscale',
+    name: 'AI 2× 高清修复',
+    sizeLabel: '2.3 MB',
+    bytesEstimate: 2_300_000,
+    license: 'CC-BY-4.0',
+    backendHint: 'WebGPU 优先 · WASM SIMD 自动回退',
+    scope: '矢量转换 · 图标生成',
+    cacheName: 'vk-ai-models-v1',
+    cacheUrl: `${AI_R2_VECTOR_ROOT}ai-upscale/v1/2xNomosUni_compact_otf_medium.onnx`,
+    downloadUrl: `${AI_R2_VECTOR_ROOT}ai-upscale/v1/2xNomosUni_compact_otf_medium.onnx`,
+    contentType: 'application/octet-stream',
+  },
+  {
+    id: 'matte',
+    name: 'IS-Net 复杂背景抠图',
+    sizeLabel: '42.4 MB',
+    bytesEstimate: 42_400_000,
+    license: 'Apache-2.0',
+    backendHint: 'ONNX Runtime 1.22 · WASM SIMD',
+    scope: '矢量去背景 · 图标生成 · 图片批量抠图',
+    cacheName: 'vk-ai-models-v1',
+    cacheUrl: `${AI_R2_VECTOR_ROOT}ai-matte/v1/isnet-general-use-q8.onnx`,
+    downloadUrl: `${AI_R2_VECTOR_ROOT}ai-matte/v1/isnet-general-use-q8.onnx`,
+    contentType: 'application/octet-stream',
+  },
+  {
+    id: 'lama',
+    name: 'LaMa 精细消除',
+    sizeLabel: '198 MB',
+    bytesEstimate: 208_000_000,
+    license: 'Apache-2.0',
+    backendHint: '多核 WASM SIMD（隔离 Worker）',
+    scope: '框选消除（M2 接入，默认 PatchMatch 零下载）',
+    cacheName: 'koka-eraser-model-v1',
+    cacheUrl: '/__model__/lama_fp32.onnx',
+    downloadUrl: `${AI_R2_ERASER_ROOT}lama_fp32.onnx`,
+    contentType: 'application/octet-stream',
+  },
+] as const
+
+export async function probeWebGpu(): Promise<boolean> {
+  try {
+    const nav = navigator as Navigator & {
+      gpu?: { requestAdapter?: () => Promise<unknown> }
+    }
+    if (!nav.gpu || typeof nav.gpu.requestAdapter !== 'function') return false
+    const adapter = await nav.gpu.requestAdapter()
+    return Boolean(adapter)
+  } catch {
+    return false
+  }
+}
+
+export async function inspectAllAiModels(): Promise<AiModelStatus[]> {
+  if (typeof caches === 'undefined') {
+    return AI_MODELS.map((m) => ({ id: m.id, cached: false, cachedBytes: 0 }))
+  }
+  return Promise.all(
+    AI_MODELS.map(async (m) => {
+      try {
+        const cache = await caches.open(m.cacheName)
+        const hit = await cache.match(m.cacheUrl)
+        if (!hit) return { id: m.id, cached: false, cachedBytes: 0 }
+        const cl = Number(hit.headers.get('content-length') || 0)
+        const size = cl || (await hit.clone().arrayBuffer()).byteLength
+        return { id: m.id, cached: size > 1000, cachedBytes: size }
+      } catch {
+        return { id: m.id, cached: false, cachedBytes: 0 }
+      }
+    }),
+  )
+}
+
+export async function clearSingleAiModel(id: AiModelId): Promise<void> {
+  const desc = AI_MODELS.find((m) => m.id === id)
+  if (!desc || typeof caches === 'undefined') return
+  try {
+    const cache = await caches.open(desc.cacheName)
+    await cache.delete(desc.cacheUrl)
+  } catch {
+    /* ignore */
+  }
+}
+
+export async function clearAllStudioAiCaches(): Promise<void> {
+  if (typeof caches === 'undefined') return
+  try {
+    const rt = await import('./ai-runtime.js')
+    await rt.clearAllAiCaches()
+  } catch {
+    /* ignore */
+  }
+  for (const name of new Set(AI_MODELS.map((m) => m.cacheName))) {
+    try {
+      await caches.delete(name)
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+export async function prefetchAiModel(
+  id: AiModelId,
+  onProgress?: (pct: number, loaded: number, total: number) => void,
+): Promise<void> {
+  const desc = AI_MODELS.find((m) => m.id === id)
+  if (!desc) throw new Error(`未知模型：${id}`)
+  const resp = await fetch(desc.downloadUrl, { mode: 'cors', credentials: 'omit' })
+  if (!resp.ok) throw new Error(`拉取失败（HTTP ${resp.status}）`)
+  const total = Number(resp.headers.get('content-length')) || desc.bytesEstimate
+  let bytes: Uint8Array
+  if (resp.body && typeof resp.body.getReader === 'function') {
+    const reader = resp.body.getReader()
+    const chunks: Uint8Array[] = []
+    let loaded = 0
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      chunks.push(value)
+      loaded += value.byteLength
+      onProgress?.(Math.min(99, Math.round((loaded / Math.max(1, total)) * 100)), loaded, total)
+    }
+    bytes = new Uint8Array(loaded)
+    let off = 0
+    for (const c of chunks) {
+      bytes.set(c, off)
+      off += c.byteLength
+    }
+  } else {
+    bytes = new Uint8Array(await resp.arrayBuffer())
+    onProgress?.(100, bytes.byteLength, bytes.byteLength)
+  }
+
+  if (typeof caches !== 'undefined') {
+    const cache = await caches.open(desc.cacheName)
+    const copy = new Uint8Array(bytes)
+    await cache.put(
+      desc.cacheUrl,
+      new Response(copy.buffer, {
+        status: 200,
+        headers: {
+          'Content-Type': desc.contentType,
+          'Content-Length': String(copy.byteLength),
+        },
+      }),
+    )
+  }
+  onProgress?.(100, bytes.byteLength, bytes.byteLength)
+}
