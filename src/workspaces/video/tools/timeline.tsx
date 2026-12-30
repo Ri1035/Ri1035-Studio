@@ -66,7 +66,7 @@ export function VideoTrimmer() {
   const [start, setStart] = useState(0)
   const [end, setEnd] = useState(0)
   const videoRef = useRef<HTMLVideoElement>(null)
-  const { processing, process, reset, ResultView, ProgressView, ErrorView } = useToolProcessor()
+  const { processing, result, process, reset, ResultView, ProgressView, ErrorView } = useToolProcessor()
 
   const onLoaded = () => {
     if (videoRef.current) {
@@ -87,28 +87,32 @@ export function VideoTrimmer() {
   }
 
   return (
-    <ToolShell tool={tool} maxWidth="max-w-3xl">
+    <ToolShell tool={tool}>
       <ResultView onReset={() => selectFile(null)} />
-      <FileUpload accept="video/*" selectedFiles={file ? [file] : []}
-        onFilesSelected={(f) => { selectFile(f[0] ?? null); reset() }} onRemove={() => selectFile(null)} />
-      {file && videoUrl && (
-        <div className="mt-5 animate-slide-up">
-          <video ref={videoRef} src={videoUrl} controls onLoadedMetadata={onLoaded}
-            className="w-full rounded-xl bg-black max-h-64" />
-          {duration > 0 && (
-            <div className="mt-4">
-              <TimeRangePicker duration={duration} start={start} end={end}
-                onStartChange={setStart} onEndChange={setEnd} />
-              <div className="mt-6 flex gap-3">
-                <button onClick={handleStart} disabled={processing} className="btn-primary flex-1">{t('start')}</button>
-                <button onClick={() => { selectFile(null); reset() }} className="btn-secondary">{t('reset')}</button>
-              </div>
+      {!result && (
+        <>
+          <FileUpload accept="video/*" selectedFiles={file ? [file] : []}
+            onFilesSelected={(f) => { selectFile(f[0] ?? null); reset() }} onRemove={() => selectFile(null)} />
+          {file && videoUrl && (
+            <div className="mt-5 animate-slide-up">
+              <video ref={videoRef} src={videoUrl} controls onLoadedMetadata={onLoaded}
+                className="w-full rounded-xl bg-black max-h-64" />
+              {duration > 0 && (
+                <div className="mt-4">
+                  <TimeRangePicker duration={duration} start={start} end={end}
+                    onStartChange={setStart} onEndChange={setEnd} />
+                  <div className="mt-6 flex gap-3">
+                    <button type="button" onClick={handleStart} disabled={processing} className="btn-primary flex-1">{t('start')}</button>
+                    <button type="button" onClick={() => { selectFile(null); reset() }} className="btn-secondary">{t('reset')}</button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
-        </div>
+          <ProgressView />
+          <ErrorView />
+        </>
       )}
-      <ProgressView />
-      <ErrorView />
     </ToolShell>
   )
 }
@@ -261,7 +265,7 @@ export function AudioTrimmer() {
   const [start, setStart] = useState(0)
   const [end, setEnd] = useState(0)
   const audioRef = useRef<HTMLAudioElement>(null)
-  const { processing, process, reset, ResultView, ProgressView, ErrorView } = useToolProcessor()
+  const { processing, result, process, reset, ResultView, ProgressView, ErrorView } = useToolProcessor()
 
   const onLoaded = () => {
     if (audioRef.current) {
@@ -285,25 +289,29 @@ export function AudioTrimmer() {
   return (
     <ToolShell tool={tool}>
       <ResultView onReset={() => selectFile(null)} />
-      <FileUpload accept="audio/*" selectedFiles={file ? [file] : []}
-        onFilesSelected={(f) => { selectFile(f[0] ?? null); reset() }} onRemove={() => selectFile(null)} />
-      {file && audioUrl && (
-        <div className="mt-5 animate-slide-up">
-          <audio ref={audioRef} src={audioUrl} controls onLoadedMetadata={onLoaded} className="w-full" />
-          {duration > 0 && (
-            <div className="mt-4">
-              <TimeRangePicker duration={duration} start={start} end={end}
-                onStartChange={setStart} onEndChange={setEnd} />
-              <div className="mt-6 flex gap-3">
-                <button onClick={handleStart} disabled={processing} className="btn-primary flex-1">{t('start')}</button>
-                <button onClick={() => { selectFile(null); reset() }} className="btn-secondary">{t('reset')}</button>
-              </div>
+      {!result && (
+        <>
+          <FileUpload accept="audio/*" selectedFiles={file ? [file] : []}
+            onFilesSelected={(f) => { selectFile(f[0] ?? null); reset() }} onRemove={() => selectFile(null)} />
+          {file && audioUrl && (
+            <div className="mt-5 animate-slide-up">
+              <audio ref={audioRef} src={audioUrl} controls onLoadedMetadata={onLoaded} className="w-full" />
+              {duration > 0 && (
+                <div className="mt-4">
+                  <TimeRangePicker duration={duration} start={start} end={end}
+                    onStartChange={setStart} onEndChange={setEnd} />
+                  <div className="mt-6 flex gap-3">
+                    <button type="button" onClick={handleStart} disabled={processing} className="btn-primary flex-1">{t('start')}</button>
+                    <button type="button" onClick={() => { selectFile(null); reset() }} className="btn-secondary">{t('reset')}</button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
-        </div>
+          <ProgressView />
+          <ErrorView />
+        </>
       )}
-      <ProgressView />
-      <ErrorView />
     </ToolShell>
   )
 }

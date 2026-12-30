@@ -202,7 +202,7 @@ export function AiModelCenterModal({
     >
       <div className="sk-modal sk-modal-animate" onClick={(e) => e.stopPropagation()}>
         <div className="sk-modal-head">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+          <div className="sk-modal-head-brand">
             <div className="sk-brand-mark" style={{ flexShrink: 0 }}>
               <SlidersHorizontal size={15} style={{ color: 'var(--sk-accent)' }} />
             </div>
@@ -213,7 +213,7 @@ export function AiModelCenterModal({
               </div>
             </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          <div className="sk-modal-head-tools">
             <div className="sk-ctrl-tabs" role="tablist" aria-label="控制中心切换">
               <button
                 type="button"
@@ -419,9 +419,9 @@ export function AiModelCenterModal({
                   const isBusy = busyId !== null
                   return (
                     <div key={model.id} className="sk-model-card">
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                        <div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: 13 }}>
+                      <div className="sk-model-card-row">
+                        <div style={{ minWidth: 0 }}>
+                          <div className="sk-model-card-title-row">
                             <span>{model.name}</span>
                             <span className="sk-nav-badge">{model.sizeLabel}</span>
                             <span className="sk-nav-badge">{model.license}</span>

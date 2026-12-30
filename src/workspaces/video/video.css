@@ -74,6 +74,8 @@
   border: 1px solid var(--sk-border-strong);
   font-size: 13px;
   font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: background-color 0.14s ease, border-color 0.14s ease;
 }
 
@@ -742,7 +744,8 @@
     opacity: 1;
     pointer-events: auto;
   }
-  .video-expand-btn {
+  .video-expand-btn,
+  .video-sidebar .sk-sidebar-toggle {
     display: none;
   }
 }

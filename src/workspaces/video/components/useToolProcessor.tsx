@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react'
-import { CheckCircle2, Download } from 'lucide-react'
+import { CheckCircle2, Download, SlidersHorizontal } from 'lucide-react'
 import ProgressBar from './ProgressBar'
 import { ImageHandoffButtons } from './ImageHandoffButtons'
 import { useActiveVideoTool } from './ActiveToolContext'
@@ -196,11 +196,18 @@ export function useToolProcessor() {
           </button>
           <button
             type="button"
+            onClick={() => reset()}
+            className="btn-secondary"
+          >
+            <SlidersHorizontal size={14} /> 微调参数重做
+          </button>
+          <button
+            type="button"
             onClick={() => {
               reset()
               onReset?.()
             }}
-            className="btn-secondary"
+            className="btn-ghost"
           >
             处理新文件
           </button>

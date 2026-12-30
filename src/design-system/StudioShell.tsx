@@ -192,6 +192,9 @@ export function StudioShell({ children, onPrefetchRoute, isRouting = false }: St
     slider.style.transform = `translate3d(${el.offsetLeft}px, 0, 0)`
     slider.style.width = `${el.offsetWidth}px`
     slider.classList.add('is-visible')
+    if (navRef.current && navRef.current.scrollWidth > navRef.current.clientWidth + 4) {
+      el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+    }
   }, [active])
 
   useLayoutEffect(() => {

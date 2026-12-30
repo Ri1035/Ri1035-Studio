@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useParams, Link } from 'react-router'
-import { CheckCircle2, Download } from 'lucide-react'
+import { CheckCircle2, Download, SlidersHorizontal } from 'lucide-react'
 import { getToolById } from '../../../engines/video/data/tools'
 import { useI18n } from '../i18n'
 import FileUpload from '../components/FileUpload'
@@ -295,11 +295,22 @@ export default function GenericToolPage({ forcedId }: { forcedId?: string }) {
               type="button"
               onClick={() => {
                 setResult(null)
-                setFile(null)
                 setProgress(0)
                 setError('')
               }}
               className="btn-secondary"
+            >
+              <SlidersHorizontal size={14} /> 微调参数重做
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setResult(null)
+                setFile(null)
+                setProgress(0)
+                setError('')
+              }}
+              className="btn-ghost"
             >
               处理新文件
             </button>

@@ -157,7 +157,7 @@ export function ThumbnailExtract() {
                   results.slice(0, 16).map((r) => blobToTransferFile(r.blob, r.name)),
                   '视频抽帧',
                 )
-                navigate('/collage')
+                navigate('/photo?mode=collage')
               }}
               className="btn-secondary"
             >
@@ -250,7 +250,7 @@ export function AddBgm() {
   const [mode, setMode] = useState<'replace' | 'mix'>('replace')
   const [volume, setVolume] = useState('100')
   const [loop, setLoop] = useState(true)
-  const { processing, process, reset, ResultView, ProgressView, ErrorView } = useToolProcessor()
+  const { processing, result, process, reset, ResultView, ProgressView, ErrorView } = useToolProcessor()
 
   const handleStart = () => {
     if (!videoFile || !audioFile) return
@@ -318,97 +318,101 @@ export function AddBgm() {
   }
 
   return (
-    <ToolShell tool={tool} maxWidth="max-w-3xl">
+    <ToolShell tool={tool}>
       <ResultView
         onReset={() => {
           setVideoFile(null)
           setAudioFile(null)
         }}
       />
-      <div className="space-y-4">
-        <div>
-          <label className="label">视频文件</label>
-          <FileUpload
-            accept="video/*"
-            selectedFiles={videoFile ? [videoFile] : []}
-            onFilesSelected={(f) => {
-              setVideoFile(f[0])
-              reset()
-            }}
-            onRemove={() => setVideoFile(null)}
-          />
-        </div>
-        <div>
-          <label className="label">背景音乐文件</label>
-          <FileUpload
-            accept="audio/*"
-            selectedFiles={audioFile ? [audioFile] : []}
-            onFilesSelected={(f) => setAudioFile(f[0])}
-            onRemove={() => setAudioFile(null)}
-          />
-        </div>
-      </div>
-      {videoFile && audioFile && (
-        <div className="mt-5 space-y-4 animate-slide-up">
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setMode('replace')}
-              className="flex-1 py-2.5 rounded-full text-sm font-medium transition-colors"
-              style={{
-                background: mode === 'replace' ? 'var(--ks-accent)' : 'var(--ks-bg-subtle)',
-                color: mode === 'replace' ? '#ffffff' : 'var(--ks-text)',
-              }}
-            >
-              替换原声
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('mix')}
-              className="flex-1 py-2.5 rounded-full text-sm font-medium transition-colors"
-              style={{
-                background: mode === 'mix' ? 'var(--ks-accent)' : 'var(--ks-bg-subtle)',
-                color: mode === 'mix' ? '#ffffff' : 'var(--ks-text)',
-              }}
-            >
-              混合原声
-            </button>
-          </div>
-          <div>
-            <label className="label">背景音乐音量: {volume}%</label>
-            <input type="range" min={10} max={200} value={volume} onChange={(e) => setVolume(e.target.value)} />
-          </div>
-          {mode === 'replace' && (
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={loop}
-                onChange={(e) => setLoop(e.target.checked)}
-                className="w-4 h-4 rounded"
+      {!result && (
+        <>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div>
+              <label className="label">视频文件</label>
+              <FileUpload
+                accept="video/*"
+                selectedFiles={videoFile ? [videoFile] : []}
+                onFilesSelected={(f) => {
+                  setVideoFile(f[0])
+                  reset()
+                }}
+                onRemove={() => setVideoFile(null)}
               />
-              <span className="text-sm">循环播放（音乐短于视频时）</span>
-            </label>
-          )}
-          <div className="flex gap-3">
-            <button type="button" onClick={handleStart} disabled={processing} className="btn-primary flex-1">
-              {t('start')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setVideoFile(null)
-                setAudioFile(null)
-                reset()
-              }}
-              className="btn-secondary"
-            >
-              {t('reset')}
-            </button>
+            </div>
+            <div>
+              <label className="label">背景音乐文件</label>
+              <FileUpload
+                accept="audio/*"
+                selectedFiles={audioFile ? [audioFile] : []}
+                onFilesSelected={(f) => setAudioFile(f[0])}
+                onRemove={() => setAudioFile(null)}
+              />
+            </div>
           </div>
-        </div>
+          {videoFile && audioFile && (
+            <div className="mt-5 space-y-4 animate-slide-up">
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMode('replace')}
+                  className="flex-1 py-2.5 rounded-full text-sm font-medium transition-colors"
+                  style={{
+                    background: mode === 'replace' ? 'var(--ks-accent)' : 'var(--ks-bg-subtle)',
+                    color: mode === 'replace' ? '#ffffff' : 'var(--ks-text)',
+                  }}
+                >
+                  替换原声
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode('mix')}
+                  className="flex-1 py-2.5 rounded-full text-sm font-medium transition-colors"
+                  style={{
+                    background: mode === 'mix' ? 'var(--ks-accent)' : 'var(--ks-bg-subtle)',
+                    color: mode === 'mix' ? '#ffffff' : 'var(--ks-text)',
+                  }}
+                >
+                  混合原声
+                </button>
+              </div>
+              <div>
+                <label className="label">背景音乐音量: {volume}%</label>
+                <input type="range" min={10} max={200} value={volume} onChange={(e) => setVolume(e.target.value)} />
+              </div>
+              {mode === 'replace' && (
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={loop}
+                    onChange={(e) => setLoop(e.target.checked)}
+                    className="w-4 h-4 rounded"
+                  />
+                  <span className="text-sm">循环播放（音乐短于视频时）</span>
+                </label>
+              )}
+              <div className="flex gap-3">
+                <button type="button" onClick={handleStart} disabled={processing} className="btn-primary flex-1">
+                  {t('start')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVideoFile(null)
+                    setAudioFile(null)
+                    reset()
+                  }}
+                  className="btn-secondary"
+                >
+                  {t('reset')}
+                </button>
+              </div>
+            </div>
+          )}
+          <ProgressView />
+          <ErrorView />
+        </>
       )}
-      <ProgressView />
-      <ErrorView />
     </ToolShell>
   )
 }

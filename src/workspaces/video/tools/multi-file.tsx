@@ -228,7 +228,7 @@ export function VideoMerger() {
   const { t } = useI18n()
   const [files, setFiles] = useState<File[]>([])
   const [probing, setProbing] = useState(false)
-  const { processing, process, reset, ResultView, ProgressView, ErrorView } = useToolProcessor()
+  const { processing, result, process, reset, ResultView, ProgressView, ErrorView } = useToolProcessor()
 
   const moveFile = (index: number, dir: -1 | 1) => {
     const newFiles = [...files]
@@ -285,32 +285,36 @@ export function VideoMerger() {
   }
 
   return (
-    <ToolShell tool={tool} maxWidth="max-w-3xl">
+    <ToolShell tool={tool}>
       <ResultView onReset={() => setFiles([])} />
-      <FileUpload accept="video/*" multiple selectedFiles={files}
-        onFilesSelected={(f) => setFiles(prev => [...prev, ...f])}
-        onRemove={(i) => setFiles(prev => prev.filter((_, idx) => idx !== i))}
-        label="点击或拖拽多个视频（按顺序拼接）" />
-      {files.length > 0 && (
-        <div className="mt-4 space-y-2 animate-slide-up">
-          {files.map((f, i) => (
-            <div key={i} className="flex items-center gap-3 bg-gray-50 dark:bg-slate-700/50 rounded-xl px-4 py-2.5">
-              <span className="w-6 h-6 rounded-full bg-brand-100 dark:bg-brand-900 text-brand-600 dark:text-brand-300 text-xs flex items-center justify-center font-bold">{i + 1}</span>
-              <span className="text-sm truncate flex-1">{f.name}</span>
-              <div className="flex gap-1">
-                <button onClick={() => moveFile(i, -1)} disabled={i === 0} className="w-7 h-7 rounded-lg bg-gray-200 dark:bg-slate-600 text-xs disabled:opacity-30 hover:bg-gray-300">↑</button>
-                <button onClick={() => moveFile(i, 1)} disabled={i === files.length - 1} className="w-7 h-7 rounded-lg bg-gray-200 dark:bg-slate-600 text-xs disabled:opacity-30 hover:bg-gray-300">↓</button>
+      {!result && (
+        <>
+          <FileUpload accept="video/*" multiple selectedFiles={files}
+            onFilesSelected={(f) => setFiles(prev => [...prev, ...f])}
+            onRemove={(i) => setFiles(prev => prev.filter((_, idx) => idx !== i))}
+            label="点击或拖拽多个视频（按顺序拼接）" />
+          {files.length > 0 && (
+            <div className="mt-4 space-y-2 animate-slide-up">
+              {files.map((f, i) => (
+                <div key={i} className="flex items-center gap-3 bg-gray-50 dark:bg-slate-700/50 rounded-xl px-4 py-2.5">
+                  <span className="w-6 h-6 rounded-full bg-brand-100 dark:bg-brand-900 text-brand-600 dark:text-brand-300 text-xs flex items-center justify-center font-bold">{i + 1}</span>
+                  <span className="text-sm truncate flex-1">{f.name}</span>
+                  <div className="flex gap-1">
+                    <button type="button" onClick={() => moveFile(i, -1)} disabled={i === 0} className="w-7 h-7 rounded-lg bg-gray-200 dark:bg-slate-600 text-xs disabled:opacity-30 hover:bg-gray-300">↑</button>
+                    <button type="button" onClick={() => moveFile(i, 1)} disabled={i === files.length - 1} className="w-7 h-7 rounded-lg bg-gray-200 dark:bg-slate-600 text-xs disabled:opacity-30 hover:bg-gray-300">↓</button>
+                  </div>
+                </div>
+              ))}
+              <div className="mt-4 flex gap-3">
+                <button type="button" onClick={handleStart} disabled={processing || probing || files.length < 2} className="btn-primary flex-1">{t('start')}</button>
+                <button type="button" onClick={() => { setFiles([]); reset() }} className="btn-secondary">{t('reset')}</button>
               </div>
             </div>
-          ))}
-          <div className="mt-4 flex gap-3">
-            <button onClick={handleStart} disabled={processing || probing || files.length < 2} className="btn-primary flex-1">{t('start')}</button>
-            <button onClick={() => { setFiles([]); reset() }} className="btn-secondary">{t('reset')}</button>
-          </div>
-        </div>
+          )}
+          <ProgressView />
+          <ErrorView />
+        </>
       )}
-      <ProgressView />
-      <ErrorView />
     </ToolShell>
   )
 }
@@ -320,7 +324,7 @@ export function AudioMerger() {
   const tool = getToolById('audio-merger')!
   const { t } = useI18n()
   const [files, setFiles] = useState<File[]>([])
-  const { processing, process, reset, ResultView, ProgressView, ErrorView } = useToolProcessor()
+  const { processing, result, process, reset, ResultView, ProgressView, ErrorView } = useToolProcessor()
 
   const moveFile = (index: number, dir: -1 | 1) => {
     const newFiles = [...files]
@@ -352,32 +356,36 @@ export function AudioMerger() {
   }
 
   return (
-    <ToolShell tool={tool} maxWidth="max-w-3xl">
+    <ToolShell tool={tool}>
       <ResultView onReset={() => setFiles([])} />
-      <FileUpload accept="audio/*" multiple selectedFiles={files}
-        onFilesSelected={(f) => setFiles(prev => [...prev, ...f])}
-        onRemove={(i) => setFiles(prev => prev.filter((_, idx) => idx !== i))}
-        label="点击或拖拽多个音频（按顺序拼接）" />
-      {files.length > 0 && (
-        <div className="mt-4 space-y-2">
-          {files.map((f, i) => (
-            <div key={i} className="flex items-center gap-3 bg-gray-50 dark:bg-slate-700/50 rounded-xl px-4 py-2.5">
-              <span className="w-6 h-6 rounded-full bg-brand-100 dark:bg-brand-900 text-brand-600 text-xs flex items-center justify-center font-bold">{i + 1}</span>
-              <span className="text-sm truncate flex-1">{f.name}</span>
-              <div className="flex gap-1">
-                <button onClick={() => moveFile(i, -1)} disabled={i === 0} className="w-7 h-7 rounded-lg bg-gray-200 dark:bg-slate-600 text-xs disabled:opacity-30">↑</button>
-                <button onClick={() => moveFile(i, 1)} disabled={i === files.length - 1} className="w-7 h-7 rounded-lg bg-gray-200 dark:bg-slate-600 text-xs disabled:opacity-30">↓</button>
+      {!result && (
+        <>
+          <FileUpload accept="audio/*" multiple selectedFiles={files}
+            onFilesSelected={(f) => setFiles(prev => [...prev, ...f])}
+            onRemove={(i) => setFiles(prev => prev.filter((_, idx) => idx !== i))}
+            label="点击或拖拽多个音频（按顺序拼接）" />
+          {files.length > 0 && (
+            <div className="mt-4 space-y-2">
+              {files.map((f, i) => (
+                <div key={i} className="flex items-center gap-3 bg-gray-50 dark:bg-slate-700/50 rounded-xl px-4 py-2.5">
+                  <span className="w-6 h-6 rounded-full bg-brand-100 dark:bg-brand-900 text-brand-600 text-xs flex items-center justify-center font-bold">{i + 1}</span>
+                  <span className="text-sm truncate flex-1">{f.name}</span>
+                  <div className="flex gap-1">
+                    <button type="button" onClick={() => moveFile(i, -1)} disabled={i === 0} className="w-7 h-7 rounded-lg bg-gray-200 dark:bg-slate-600 text-xs disabled:opacity-30">↑</button>
+                    <button type="button" onClick={() => moveFile(i, 1)} disabled={i === files.length - 1} className="w-7 h-7 rounded-lg bg-gray-200 dark:bg-slate-600 text-xs disabled:opacity-30">↓</button>
+                  </div>
+                </div>
+              ))}
+              <div className="mt-4 flex gap-3">
+                <button type="button" onClick={handleStart} disabled={processing || files.length < 2} className="btn-primary flex-1">{t('start')}</button>
+                <button type="button" onClick={() => { setFiles([]); reset() }} className="btn-secondary">{t('reset')}</button>
               </div>
             </div>
-          ))}
-          <div className="mt-4 flex gap-3">
-            <button onClick={handleStart} disabled={processing || files.length < 2} className="btn-primary flex-1">{t('start')}</button>
-            <button onClick={() => { setFiles([]); reset() }} className="btn-secondary">{t('reset')}</button>
-          </div>
-        </div>
+          )}
+          <ProgressView />
+          <ErrorView />
+        </>
       )}
-      <ProgressView />
-      <ErrorView />
     </ToolShell>
   )
 }
@@ -388,7 +396,7 @@ export function ImageToVideo() {
   const { t } = useI18n()
   const [files, setFiles] = useState<File[]>([])
   const [duration, setDuration] = useState('3')
-  const { processing, process, reset, ResultView, ProgressView, ErrorView } = useToolProcessor()
+  const { processing, result, process, reset, ResultView, ProgressView, ErrorView } = useToolProcessor()
 
   const handleStart = () => {
     if (files.length === 0) return
@@ -417,30 +425,34 @@ export function ImageToVideo() {
   }
 
   return (
-    <ToolShell tool={tool} maxWidth="max-w-3xl">
+    <ToolShell tool={tool}>
       <ResultView onReset={() => setFiles([])} />
-      <FileUpload accept="image/*" multiple selectedFiles={files}
-        onFilesSelected={(f) => setFiles(prev => [...prev, ...f])}
-        onRemove={(i) => setFiles(prev => prev.filter((_, idx) => idx !== i))}
-        label="点击或拖拽多张图片（按顺序合成视频）" />
-      {files.length > 0 && (
-        <div className="mt-5 animate-slide-up">
-          <label className="label">每张图片显示时长（秒）</label>
-          <select className="select" value={duration} onChange={(e) => setDuration(e.target.value)}>
-            <option value="1">1 秒</option>
-            <option value="2">2 秒</option>
-            <option value="3">3 秒</option>
-            <option value="5">5 秒</option>
-            <option value="10">10 秒</option>
-          </select>
-          <div className="mt-6 flex gap-3">
-            <button onClick={handleStart} disabled={processing} className="btn-primary flex-1">{t('start')}</button>
-            <button onClick={() => { setFiles([]); reset() }} className="btn-secondary">{t('reset')}</button>
-          </div>
-        </div>
+      {!result && (
+        <>
+          <FileUpload accept="image/*" multiple selectedFiles={files}
+            onFilesSelected={(f) => setFiles(prev => [...prev, ...f])}
+            onRemove={(i) => setFiles(prev => prev.filter((_, idx) => idx !== i))}
+            label="点击或拖拽多张图片（按顺序合成视频）" />
+          {files.length > 0 && (
+            <div className="mt-5 animate-slide-up">
+              <label className="label">每张图片显示时长（秒）</label>
+              <select className="select" value={duration} onChange={(e) => setDuration(e.target.value)}>
+                <option value="1">1 秒</option>
+                <option value="2">2 秒</option>
+                <option value="3">3 秒</option>
+                <option value="5">5 秒</option>
+                <option value="10">10 秒</option>
+              </select>
+              <div className="mt-6 flex gap-3">
+                <button type="button" onClick={handleStart} disabled={processing} className="btn-primary flex-1">{t('start')}</button>
+                <button type="button" onClick={() => { setFiles([]); reset() }} className="btn-secondary">{t('reset')}</button>
+              </div>
+            </div>
+          )}
+          <ProgressView />
+          <ErrorView />
+        </>
       )}
-      <ProgressView />
-      <ErrorView />
     </ToolShell>
   )
 }
@@ -451,7 +463,7 @@ export function ImageToGif() {
   const { t } = useI18n()
   const [files, setFiles] = useState<File[]>([])
   const [delay, setDelay] = useState('50')
-  const { processing, process, reset, ResultView, ProgressView, ErrorView } = useToolProcessor()
+  const { processing, result, process, reset, ResultView, ProgressView, ErrorView } = useToolProcessor()
 
   const handleStart = async () => {
     if (files.length === 0) return
@@ -483,29 +495,33 @@ export function ImageToGif() {
   }
 
   return (
-    <ToolShell tool={tool} maxWidth="max-w-3xl">
+    <ToolShell tool={tool}>
       <ResultView onReset={() => setFiles([])} />
-      <FileUpload accept="image/*" multiple selectedFiles={files}
-        onFilesSelected={(f) => setFiles(prev => [...prev, ...f])}
-        onRemove={(i) => setFiles(prev => prev.filter((_, idx) => idx !== i))}
-        label="点击或拖拽多张图片（按顺序合成GIF）" />
-      {files.length > 0 && (
-        <div className="mt-5">
-          <label className="label">帧间隔（毫秒，越小越快）</label>
-          <select className="select" value={delay} onChange={(e) => setDelay(e.target.value)}>
-            <option value="100">100ms (慢)</option>
-            <option value="50">50ms (标准)</option>
-            <option value="30">30ms (快)</option>
-            <option value="20">20ms (很快)</option>
-          </select>
-          <div className="mt-6 flex gap-3">
-            <button onClick={handleStart} disabled={processing} className="btn-primary flex-1">{t('start')}</button>
-            <button onClick={() => { setFiles([]); reset() }} className="btn-secondary">{t('reset')}</button>
-          </div>
-        </div>
+      {!result && (
+        <>
+          <FileUpload accept="image/*" multiple selectedFiles={files}
+            onFilesSelected={(f) => setFiles(prev => [...prev, ...f])}
+            onRemove={(i) => setFiles(prev => prev.filter((_, idx) => idx !== i))}
+            label="点击或拖拽多张图片（按顺序合成GIF）" />
+          {files.length > 0 && (
+            <div className="mt-5">
+              <label className="label">帧间隔（毫秒，越小越快）</label>
+              <select className="select" value={delay} onChange={(e) => setDelay(e.target.value)}>
+                <option value="100">100ms (慢)</option>
+                <option value="50">50ms (标准)</option>
+                <option value="30">30ms (快)</option>
+                <option value="20">20ms (很快)</option>
+              </select>
+              <div className="mt-6 flex gap-3">
+                <button type="button" onClick={handleStart} disabled={processing} className="btn-primary flex-1">{t('start')}</button>
+                <button type="button" onClick={() => { setFiles([]); reset() }} className="btn-secondary">{t('reset')}</button>
+              </div>
+            </div>
+          )}
+          <ProgressView />
+          <ErrorView />
+        </>
       )}
-      <ProgressView />
-      <ErrorView />
     </ToolShell>
   )
 }

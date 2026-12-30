@@ -17,7 +17,7 @@ export function VideoToGif() {
   const [fps, setFps] = useState('15')
   const [width, setWidth] = useState('480')
   const [quality, setQuality] = useState('medium')
-  const { processing, process, reset, ResultView, ProgressView, ErrorView } = useToolProcessor()
+  const { processing, result, process, reset, ResultView, ProgressView, ErrorView } = useToolProcessor()
 
   const qualityMap: Record<string, string> = {
     low: 'stats_mode=diff',
@@ -43,64 +43,70 @@ export function VideoToGif() {
   return (
     <ToolShell tool={tool}>
       <ResultView onReset={() => setFile(null)} />
-      <FileUpload
-        accept="video/*"
-        selectedFiles={file ? [file] : []}
-        onFilesSelected={(f) => {
-          setFile(f[0])
-          reset()
-        }}
-        onRemove={() => setFile(null)}
-      />
-      {file && (
-        <div className="mt-5 space-y-4 animate-slide-up">
-          <div>
-            <label className="label">帧率 (FPS)</label>
-            <select className="select" value={fps} onChange={(e) => setFps(e.target.value)}>
-              <option value="10">10 fps (小体积)</option>
-              <option value="15">15 fps (标准)</option>
-              <option value="20">20 fps (流畅)</option>
-              <option value="24">24 fps (电影感)</option>
-              <option value="30">30 fps (高流畅)</option>
-            </select>
-          </div>
-          <div>
-            <label className="label">宽度（高度自动等比）</label>
-            <select className="select" value={width} onChange={(e) => setWidth(e.target.value)}>
-              <option value="320">320px (极小)</option>
-              <option value="480">480px (小)</option>
-              <option value="640">640px (中)</option>
-              <option value="800">800px (大)</option>
-              <option value="1080">1080px (高清)</option>
-            </select>
-          </div>
-          <div>
-            <label className="label">画质</label>
-            <select className="select" value={quality} onChange={(e) => setQuality(e.target.value)}>
-              <option value="low">低（体积小）</option>
-              <option value="medium">中（推荐）</option>
-              <option value="high">高（体积大）</option>
-            </select>
-          </div>
-          <div className="flex gap-3">
-            <button type="button" onClick={handleStart} disabled={processing} className="btn-primary flex-1">
-              {t('start')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setFile(null)
-                reset()
-              }}
-              className="btn-secondary"
-            >
-              {t('reset')}
-            </button>
-          </div>
-        </div>
+      {!result && (
+        <>
+          <FileUpload
+            accept="video/*"
+            selectedFiles={file ? [file] : []}
+            onFilesSelected={(f) => {
+              setFile(f[0])
+              reset()
+            }}
+            onRemove={() => setFile(null)}
+          />
+          {file && (
+            <div className="mt-5 space-y-4 animate-slide-up">
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="label">帧率 (FPS)</label>
+                  <select className="select" value={fps} onChange={(e) => setFps(e.target.value)}>
+                    <option value="10">10 fps (小体积)</option>
+                    <option value="15">15 fps (标准)</option>
+                    <option value="20">20 fps (流畅)</option>
+                    <option value="24">24 fps (电影感)</option>
+                    <option value="30">30 fps (高流畅)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="label">宽度（高度自动等比）</label>
+                  <select className="select" value={width} onChange={(e) => setWidth(e.target.value)}>
+                    <option value="320">320px (极小)</option>
+                    <option value="480">480px (小)</option>
+                    <option value="640">640px (中)</option>
+                    <option value="800">800px (大)</option>
+                    <option value="1080">1080px (高清)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="label">画质</label>
+                  <select className="select" value={quality} onChange={(e) => setQuality(e.target.value)}>
+                    <option value="low">低（体积小）</option>
+                    <option value="medium">中（推荐）</option>
+                    <option value="high">高（体积大）</option>
+                  </select>
+                </div>
+              </div>
+              <div className="flex gap-3">
+                <button type="button" onClick={handleStart} disabled={processing} className="btn-primary flex-1">
+                  {t('start')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFile(null)
+                    reset()
+                  }}
+                  className="btn-secondary"
+                >
+                  {t('reset')}
+                </button>
+              </div>
+            </div>
+          )}
+          <ProgressView />
+          <ErrorView />
+        </>
       )}
-      <ProgressView />
-      <ErrorView />
     </ToolShell>
   )
 }

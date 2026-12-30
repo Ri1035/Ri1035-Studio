@@ -2529,3 +2529,96 @@
 .sk-studio > .sk-inspector {
   animation: skPanelEnter 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+
+/* ── v1.8 移动端 390px 竖屏精修：控制中心双层顶栏、模型卡防断行、紧凑导航与速搜底栏 ── */
+.sk-modal-head-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sk-modal-head-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sk-model-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sk-model-card-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.sk-nav-badge {
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .sk-topbar-inner {
+    gap: 6px;
+    padding: 0 10px;
+  }
+
+  .sk-nav-item {
+    padding: 0 9px;
+    font-size: 12px;
+    gap: 4px;
+  }
+
+  .sk-modal {
+    padding: 16px;
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+  }
+
+  .sk-modal-head {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  .sk-modal-head-brand {
+    flex: 1 1 calc(100% - 42px);
+  }
+
+  .sk-modal-head-tools {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .sk-modal-head-tools .sk-ctrl-tabs {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .sk-modal-head-tools .sk-ctrl-tab {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .sk-model-card-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .sk-cmd-foot > span:first-child {
+    display: none;
+  }
+
+  .sk-cmd-foot {
+    justify-content: center;
+  }
+}

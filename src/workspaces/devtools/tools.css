@@ -684,3 +684,19 @@
     display: none;
   }
 }
+
+
+/* v1.8 修复搜索框内图标水平偏移与手机端冗余折叠按钮隐藏 */
+.tools-sidebar-search-row .tools-search-icon {
+  left: 10px;
+}
+
+.tools-sidebar-search-row .tools-search-clear {
+  right: 7px;
+}
+
+@media (max-width: 960px) {
+  .tools-sidebar .sk-sidebar-toggle {
+    display: none;
+  }
+}

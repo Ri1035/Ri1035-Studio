@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import JsBarcode from 'jsbarcode'
 import { HandoffMenu } from '../../../design-system/HandoffMenu'
-import { dataUrlToFile } from '../../../shared/canvasToFile'
+import { dataUrlToFile, svgTextToFile } from '../../../shared/canvasToFile'
 
 const FORMATS = [
   ['CODE128', 'CODE128'],
@@ -19,36 +19,55 @@ export default function BarcodeTool() {
   const [format, setFormat] = useState<string>('CODE128')
   const [width, setWidth] = useState(2)
   const [height, setHeight] = useState(80)
+  const [lineColor, setLineColor] = useState('#000000')
+  const [bgColor, setBgColor] = useState('#FFFFFF')
 
-  const { dataUrl, error } = useMemo(() => {
-    if (!text.trim()) return { dataUrl: '', error: '' }
+  const { dataUrl, svgMarkup, error } = useMemo(() => {
+    if (!text.trim()) return { dataUrl: '', svgMarkup: '', error: '' }
     try {
-      const canvas = document.createElement('canvas')
-      JsBarcode(canvas, text, {
+      const opts = {
         format,
         width,
         height,
         displayValue: true,
         fontSize: 16,
         margin: 10,
-        background: '#ffffff',
-        lineColor: '#000000',
-      })
-      return { dataUrl: canvas.toDataURL('image/png'), error: '' }
+        background: bgColor,
+        lineColor,
+      }
+      const canvas = document.createElement('canvas')
+      JsBarcode(canvas, text, opts)
+
+      const svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      JsBarcode(svgEl, text, opts)
+      const svgStr = new XMLSerializer().serializeToString(svgEl)
+
+      return { dataUrl: canvas.toDataURL('image/png'), svgMarkup: svgStr, error: '' }
     } catch (err: unknown) {
       return {
         dataUrl: '',
+        svgMarkup: '',
         error: err instanceof Error ? err.message : '条形码生成失败（请检查内容与所选格式是否匹配）',
       }
     }
-  }, [text, format, width, height])
+  }, [text, format, width, height, lineColor, bgColor])
 
-  const download = () => {
+  const downloadPng = () => {
     if (!dataUrl) return
     const a = document.createElement('a')
     a.href = dataUrl
     a.download = `barcode_${Date.now()}.png`
     a.click()
+  }
+
+  const downloadSvg = () => {
+    if (!svgMarkup) return
+    const url = URL.createObjectURL(new Blob([svgMarkup], { type: 'image/svg+xml' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `barcode_${Date.now()}.svg`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
   return (
@@ -116,14 +135,38 @@ export default function BarcodeTool() {
               className="w-full accent-[#2192EB]"
             />
           </div>
+          <div>
+            <label className="mb-2 block text-sm font-bold" htmlFor="bc-fg">
+              条码颜色
+            </label>
+            <input
+              id="bc-fg"
+              type="color"
+              value={lineColor}
+              onChange={(e) => setLineColor(e.target.value)}
+              className="h-10 w-full cursor-pointer rounded-xl border border-[var(--sk-border-strong)] p-1"
+            />
+          </div>
+          <div>
+            <label className="mb-2 block text-sm font-bold" htmlFor="bc-bg">
+              背景色
+            </label>
+            <input
+              id="bc-bg"
+              type="color"
+              value={bgColor}
+              onChange={(e) => setBgColor(e.target.value)}
+              className="h-10 w-full cursor-pointer rounded-xl border border-[var(--sk-border-strong)] p-1"
+            />
+          </div>
         </div>
 
-        <div className="rounded border border-dashed border-[var(--sk-border-strong)] p-3 text-xs text-[var(--sk-text-3)]">
+        <div className="rounded-xl border border-dashed border-[var(--sk-border-strong)] p-3 text-xs text-[var(--sk-text-3)]">
           <p className="font-bold">格式提示</p>
           <p className="mt-1">EAN-13 / EAN-8 / UPC-A / ITF-14 仅支持纯数字且位数有严格限制（EAN-13 需 12-13 位），CODE128 / CODE39 / CODE93 支持字母与符号。</p>
         </div>
 
-        {error && <div className="rounded border border-red-200 bg-red-50 p-3 text-sm font-bold text-red-600">{error}</div>}
+        {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-bold text-red-600">{error}</div>}
       </div>
 
       <div className="flex flex-col">
@@ -137,19 +180,30 @@ export default function BarcodeTool() {
         <div className="mt-3 flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            onClick={download}
+            onClick={downloadPng}
             disabled={!dataUrl}
             className="flex-1 rounded-xl border border-transparent bg-[#2192EB] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#177FD1] disabled:cursor-not-allowed disabled:opacity-40"
           >
             下载 PNG
           </button>
+          <button
+            type="button"
+            onClick={downloadSvg}
+            disabled={!svgMarkup}
+            className="rounded-xl border border-[var(--sk-border-strong)] bg-[var(--sk-surface)] px-3.5 py-2 text-sm font-bold transition-colors hover:bg-[#177FD1]/5 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            下载 SVG
+          </button>
           <HandoffMenu
-            kind="raster"
+            kind={svgMarkup ? 'svg' : 'raster'}
             size="sm"
             placement="up"
             sourceLabel="开发工具 · 条形码"
             disabled={!dataUrl}
-            getFiles={() => (dataUrl ? [dataUrlToFile(dataUrl, `barcode_${Date.now()}.png`)] : [])}
+            getFiles={() => {
+              if (svgMarkup) return [svgTextToFile(svgMarkup, `barcode_${Date.now()}.svg`)]
+              return dataUrl ? [dataUrlToFile(dataUrl, `barcode_${Date.now()}.png`)] : []
+            }}
           />
         </div>
       </div>

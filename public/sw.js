@@ -4,7 +4,7 @@
  * 完整保留服务端 COOP: same-origin 与 COEP: credentialless 跨源隔离头。
  */
 
-const SHELL_CACHE = 'ri1035-studio-shell-v1.6'
+const SHELL_CACHE = 'ri1035-studio-shell-v1.8'
 const PRECACHE_URLS = [
   '/',
   '/index.html',
