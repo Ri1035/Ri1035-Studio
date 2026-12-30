@@ -2,6 +2,8 @@ import { useMemo, useRef, useState } from 'react'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import { toPng } from 'html-to-image'
+import { HandoffMenu } from '../../../design-system/HandoffMenu'
+import { dataUrlToFile } from '../../../shared/canvasToFile'
 import { CopyButton } from '../../../shared/CopyButton'
 
 const PRESETS = [
@@ -78,7 +80,7 @@ export default function LatexTool() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           spellCheck={false}
-          className="h-40 w-full resize-y rounded-xl border border-[var(--sk-border-strong)] p-3 font-mono text-sm leading-relaxed outline-none focus:border-[#2192EB]"
+          className="h-[clamp(200px,32vh,380px)] w-full resize-y rounded-xl border border-[var(--sk-border-strong)] p-3 font-mono text-sm leading-relaxed outline-none focus:border-[#2192EB]"
         />
         <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm font-bold" htmlFor="lt-display">
           <input
@@ -93,15 +95,26 @@ export default function LatexTool() {
         <p className="mt-3 text-xs text-[var(--sk-text-3)]">由 KaTeX 渲染（TeX 排版引擎），可导出 2× 高清 PNG。</p>
       </div>
       <div>
-        <div className="mb-2 flex items-center justify-between">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm font-bold">渲染结果</span>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <CopyButton text={input} label="复制公式" />
+            <HandoffMenu
+              kind="raster"
+              size="sm"
+              sourceLabel="开发工具 · LaTeX 公式"
+              disabled={busy || !rendered.html}
+              getFiles={async () => {
+                if (!outputRef.current) return []
+                const dataUrl = await toPng(outputRef.current, { pixelRatio: 2, cacheBust: true })
+                return [dataUrlToFile(dataUrl, `latex_${Date.now()}.png`)]
+              }}
+            />
             <button
               type="button"
               onClick={() => void download()}
               disabled={busy || !rendered.html}
-              className="rounded border border-transparent bg-[#2192EB] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#177FD1] disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-xl border border-transparent bg-[#2192EB] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#177FD1] disabled:cursor-not-allowed disabled:opacity-40"
             >
               {busy ? '导出中…' : '下载 PNG'}
             </button>
@@ -109,7 +122,7 @@ export default function LatexTool() {
         </div>
         <div
           ref={outputRef}
-          className={`flex min-h-40 items-center justify-center overflow-auto rounded-xl border border-[var(--sk-border-strong)] bg-[var(--sk-surface)] p-6 ${displayMode ? 'text-3xl' : 'text-2xl'}`}
+          className={`flex min-h-[clamp(240px,38vh,420px)] items-center justify-center overflow-auto rounded-xl border border-[var(--sk-border-strong)] bg-[var(--sk-surface)] p-6 ${displayMode ? 'text-3xl' : 'text-2xl'}`}
         >
           {rendered.html ? (
             <div

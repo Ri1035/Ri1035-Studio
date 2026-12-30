@@ -185,8 +185,9 @@
 
 .photo-scope .dropzone {
   width: 100%;
-  max-width: 520px;
-  padding: 40px 28px;
+  max-width: clamp(540px, 56vw, 760px);
+  min-height: clamp(270px, 42vh, 420px);
+  padding: clamp(34px, 4.5vh, 56px) 32px;
   border-radius: var(--ks-radius-xl);
   border: 1.5px dashed rgba(33, 146, 235, 0.34);
   background: var(--ks-bg-elevated);
@@ -196,7 +197,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
+  gap: 11px;
   transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease,
     transform 0.14s ease;
 }

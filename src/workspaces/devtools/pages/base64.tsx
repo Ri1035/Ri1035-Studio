@@ -53,8 +53,8 @@ export default function Base64Tool() {
   }, [])
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap gap-2">
+    <div className="flex flex-1 flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-2.5">
         {(
           [
             ['encode', '文本 → Base64'],
@@ -71,59 +71,58 @@ export default function Base64Tool() {
             }}
             className={[
               'rounded-xl border border-[var(--sk-border-strong)] px-4 py-2 text-sm font-bold transition-colors',
-              mode === m ? 'bg-[#2192EB] text-white' : 'bg-[var(--sk-surface)] hover:bg-[#177FD1]/5',
+              mode === m ? 'bg-[#2192EB] text-white border-transparent' : 'bg-[var(--sk-surface)] hover:bg-[#177FD1]/5',
             ].join(' ')}
           >
             {label}
           </button>
         ))}
-      </div>
-
-      <div>
-        <label className="mb-2 block text-sm font-bold" htmlFor="base64-input">
-          {mode === 'encode' ? '输入文本' : '输入 Base64 字符串'}
-        </label>
-        <textarea
-          id="base64-input"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          spellCheck={false}
-          placeholder={mode === 'encode' ? '输入要编码的文本…' : '输入 Base64 字符串…'}
-          className="h-32 w-full resize-y rounded-xl border border-[var(--sk-border-strong)] p-3 font-mono text-sm outline-none focus:border-[#2192EB]"
-        />
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
           onClick={handleConvert}
-          className="rounded border border-transparent bg-[#2192EB] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#177FD1]"
+          className="rounded-xl border border-transparent bg-[#2192EB] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#177FD1]"
         >
-          转换
+          立即转换
         </button>
         <span className="ml-auto text-xs font-bold text-[var(--sk-text-3)]">
           {output ? `${new Blob([output]).size} 字符` : '等待转换'}
         </span>
       </div>
 
-      {error ? (
-        <div className="rounded border border-red-200 bg-red-50 p-3 text-sm font-bold text-red-600">{error}</div>
-      ) : (
-        output && (
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm font-bold">结果</span>
-              <CopyButton text={output} />
-            </div>
-            <pre className="max-h-64 overflow-auto rounded-xl border border-[var(--sk-border-strong)] bg-black p-3 font-mono text-xs leading-relaxed text-white">
-              {output}
-            </pre>
-          </div>
-        )
-      )}
+      <div className="grid flex-1 gap-5 lg:grid-cols-2">
+        <div className="flex flex-col">
+          <label className="mb-2 block text-sm font-bold" htmlFor="base64-input">
+            {mode === 'encode' ? '输入文本' : '输入 Base64 字符串'}
+          </label>
+          <textarea
+            id="base64-input"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            spellCheck={false}
+            placeholder={mode === 'encode' ? '输入要编码的文本…' : '输入 Base64 字符串…'}
+            className="min-h-[clamp(220px,34vh,420px)] w-full flex-1 resize-y rounded-xl border border-[var(--sk-border-strong)] p-3.5 font-mono text-sm outline-none focus:border-[#2192EB]"
+          />
+        </div>
 
-      <div className="border-t-2 border-black pt-5">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-sm font-bold">输出结果</span>
+            {output && <CopyButton text={output} />}
+          </div>
+          {error ? (
+            <div className="min-h-[clamp(220px,34vh,420px)] flex-1 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm font-bold text-red-600">
+              {error}
+            </div>
+          ) : (
+            <pre className="min-h-[clamp(220px,34vh,420px)] max-h-[50vh] flex-1 overflow-auto rounded-xl border border-[var(--sk-border-strong)] bg-black p-3.5 font-mono text-xs break-all leading-relaxed text-white">
+              {output || '转换结果将显示在这里'}
+            </pre>
+          )}
+        </div>
+      </div>
+
+      <div className="border-t border-[var(--sk-border)] pt-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm font-bold">图片 → Base64（data URL）</span>
           <input
             ref={fileRef}
@@ -135,25 +134,25 @@ export default function Base64Tool() {
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="rounded-xl border border-[var(--sk-border-strong)] bg-[var(--sk-surface)] px-3 py-1.5 text-sm font-bold transition-colors hover:bg-[#177FD1]/5"
+            className="rounded-xl border border-[var(--sk-border-strong)] bg-[var(--sk-surface)] px-3.5 py-1.5 text-sm font-bold transition-colors hover:bg-[#177FD1]/5"
           >
             选择图片
           </button>
         </div>
         {imageData ? (
           <div className="flex flex-wrap items-start gap-4">
-            <img src={imageData} alt="预览" className="h-24 rounded-xl border border-[var(--sk-border-strong)]" />
+            <img src={imageData} alt="预览" className="h-28 rounded-xl border border-[var(--sk-border-strong)] object-contain" />
             <div className="min-w-0 flex-1">
               <div className="mb-2 flex justify-end">
                 <CopyButton text={imageData} />
               </div>
-              <pre className="max-h-40 overflow-auto rounded-xl border border-[var(--sk-border-strong)] bg-black p-3 font-mono text-xs text-white">
+              <pre className="max-h-40 overflow-auto rounded-xl border border-[var(--sk-border-strong)] bg-black p-3 font-mono text-xs break-all text-white">
                 {imageData}
               </pre>
             </div>
           </div>
         ) : (
-          <p className="text-sm text-[var(--sk-text-3)]">选择一张图片，转换结果将显示为 data URL。</p>
+          <p className="text-sm text-[var(--sk-text-3)]">选择一张图片，转换结果将显示为 data URL（完整图片编解码亦可前往图片工坊 → Base64）。</p>
         )}
       </div>
     </div>

@@ -55,7 +55,7 @@ export default function HtmlPreviewTool() {
             value={code}
             onChange={(e) => setCode(e.target.value)}
             spellCheck={false}
-            className="h-[480px] w-full resize-y rounded-xl border border-[var(--sk-border-strong)] bg-black p-3 font-mono text-xs leading-relaxed text-white outline-none focus:border-[#2192EB]"
+            className="h-[clamp(420px,62vh,760px)] w-full resize-y rounded-xl border border-[var(--sk-border-strong)] bg-black p-3 font-mono text-xs leading-relaxed text-white outline-none focus:border-[#2192EB]"
           />
         </div>
         <div>
@@ -68,7 +68,7 @@ export default function HtmlPreviewTool() {
             title="HTML 预览"
             sandbox="allow-scripts allow-modals"
             srcDoc={srcDoc}
-            className="h-[480px] w-full rounded-xl border border-[var(--sk-border-strong)] bg-[var(--sk-surface)]"
+            className="h-[clamp(420px,62vh,760px)] w-full rounded-xl border border-[var(--sk-border-strong)] bg-[var(--sk-surface)]"
           />
         </div>
       </div>

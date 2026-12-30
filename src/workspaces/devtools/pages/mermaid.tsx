@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import mermaid from 'mermaid'
+import { HandoffMenu } from '../../../design-system/HandoffMenu'
+import { svgTextToFile } from '../../../shared/canvasToFile'
 
 mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'strict' })
 
@@ -101,31 +103,40 @@ export default function MermaidTool() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           spellCheck={false}
-          className="h-[360px] w-full resize-y rounded-xl border border-[var(--sk-border-strong)] p-3 font-mono text-sm leading-relaxed outline-none focus:border-[#2192EB]"
+          className="h-[clamp(380px,58vh,680px)] w-full resize-y rounded-xl border border-[var(--sk-border-strong)] p-3 font-mono text-sm leading-relaxed outline-none focus:border-[#2192EB]"
         />
         <p className="mt-1 text-xs text-[var(--sk-text-3)]">
           支持 flowchart / sequence / class / state / gantt / pie 等图表语法。
         </p>
       </div>
       <div>
-        <div className="mb-2 flex items-center justify-between">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm font-bold">渲染结果</span>
-          <button
-            type="button"
-            onClick={() => {
-              if (!activeSvg) return
-              const a = document.createElement('a')
-              a.href = URL.createObjectURL(new Blob([activeSvg], { type: 'image/svg+xml' }))
-              a.download = `diagram_${Date.now()}.svg`
-              a.click()
-            }}
-            disabled={!activeSvg}
-            className="rounded border border-transparent bg-[#2192EB] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#177FD1] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            下载 SVG
-          </button>
+          <div className="flex items-center gap-2">
+            <HandoffMenu
+              kind="svg"
+              size="sm"
+              sourceLabel="开发工具 · Mermaid 图表"
+              disabled={!activeSvg}
+              getFiles={() => (activeSvg ? [svgTextToFile(activeSvg, `diagram_${Date.now()}.svg`)] : [])}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (!activeSvg) return
+                const a = document.createElement('a')
+                a.href = URL.createObjectURL(new Blob([activeSvg], { type: 'image/svg+xml' }))
+                a.download = `diagram_${Date.now()}.svg`
+                a.click()
+              }}
+              disabled={!activeSvg}
+              className="rounded-xl border border-transparent bg-[#2192EB] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#177FD1] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              下载 SVG
+            </button>
+          </div>
         </div>
-        <div className="min-h-[360px] overflow-auto rounded-xl border border-[var(--sk-border-strong)] bg-[var(--sk-surface)] p-4">
+        <div className="min-h-[clamp(380px,58vh,680px)] overflow-auto rounded-xl border border-[var(--sk-border-strong)] bg-[var(--sk-surface)] p-4">
           {busy && !activeSvg ? (
             <p className="py-10 text-center text-sm text-[var(--sk-text-3)]">渲染中…</p>
           ) : activeSvg ? (

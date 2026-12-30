@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
+import { HandoffMenu } from '../../../design-system/HandoffMenu'
+import { dataUrlToFile } from '../../../shared/canvasToFile'
 
 type ErrorLevel = 'L' | 'M' | 'Q' | 'H'
 
@@ -121,28 +123,38 @@ export default function QrCodeTool() {
         {activeError && <div className="rounded border border-red-200 bg-red-50 p-3 text-sm font-bold text-red-600">{activeError}</div>}
       </div>
 
-      <div>
-        <div className="flex min-h-[300px] items-center justify-center rounded-xl border border-[var(--sk-border-strong)] bg-[var(--sk-surface)] p-6">
+      <div className="flex flex-col">
+        <div className="flex min-h-[clamp(300px,46vh,520px)] flex-1 items-center justify-center rounded-xl border border-[var(--sk-border-strong)] bg-[var(--sk-surface)] p-6">
           {activeUrl ? (
-            <img src={activeUrl} alt="二维码预览" className="max-h-72 max-w-full" style={{ width: Math.min(size, 288) }} />
+            <img src={activeUrl} alt="二维码预览" className="max-h-80 max-w-full" style={{ width: Math.min(size, 320) }} />
           ) : (
             <p className="text-sm text-[var(--sk-text-3)]">输入内容后自动生成</p>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            if (!activeUrl) return
-            const a = document.createElement('a')
-            a.href = activeUrl
-            a.download = `qrcode_${Date.now()}.png`
-            a.click()
-          }}
-          disabled={!activeUrl}
-          className="mt-3 w-full rounded border border-transparent bg-[#2192EB] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#177FD1] disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          下载 PNG
-        </button>
+        <div className="mt-3 flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              if (!activeUrl) return
+              const a = document.createElement('a')
+              a.href = activeUrl
+              a.download = `qrcode_${Date.now()}.png`
+              a.click()
+            }}
+            disabled={!activeUrl}
+            className="flex-1 rounded-xl border border-transparent bg-[#2192EB] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#177FD1] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            下载 PNG
+          </button>
+          <HandoffMenu
+            kind="raster"
+            size="sm"
+            placement="up"
+            sourceLabel="开发工具 · 二维码"
+            disabled={!activeUrl}
+            getFiles={() => (activeUrl ? [dataUrlToFile(activeUrl, `qrcode_${Date.now()}.png`)] : [])}
+          />
+        </div>
       </div>
     </div>
   )

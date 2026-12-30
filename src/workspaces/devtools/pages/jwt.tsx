@@ -63,19 +63,19 @@ export default function JwtTool() {
     const exp = parsed.payload['exp']
     const iat = parsed.payload['iat']
     const nbf = parsed.payload['nbf']
-    const rows: [string, string][] = []
-    if (iat !== undefined) rows.push(['签发时间 (iat)', formatDate(iat) + ' · ' + relativeTime(iat, nowMs)])
-    if (nbf !== undefined) rows.push(['生效时间 (nbf)', formatDate(nbf) + ' · ' + relativeTime(nbf, nowMs)])
+    const result: [string, string][] = []
+    if (iat !== undefined) result.push(['签发时间 (iat)', formatDate(iat) + ' · ' + relativeTime(iat, nowMs)])
+    if (nbf !== undefined) result.push(['生效时间 (nbf)', formatDate(nbf) + ' · ' + relativeTime(nbf, nowMs)])
     if (exp !== undefined) {
       const expired = typeof exp === 'number' && exp * 1000 < nowMs
-      rows.push(['过期时间 (exp)', formatDate(exp) + ' · ' + relativeTime(exp, nowMs) + (expired ? ' · 已过期' : ' · 有效')])
+      result.push(['过期时间 (exp)', formatDate(exp) + ' · ' + relativeTime(exp, nowMs) + (expired ? ' · 已过期' : ' · 有效')])
     }
-    return rows
+    return result
   }, [parsed, nowMs])
 
   return (
-    <div className="space-y-5">
-      <div>
+    <div className="grid flex-1 gap-5 lg:grid-cols-2">
+      <div className="flex flex-col">
         <label className="mb-2 block text-sm font-bold" htmlFor="jwt-input">
           输入 JWT（本地解码，不上传）
         </label>
@@ -88,60 +88,63 @@ export default function JwtTool() {
           }}
           spellCheck={false}
           placeholder="粘贴 JWT，例如：eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NSJ9.signature"
-          className="h-32 w-full resize-y rounded-xl border border-[var(--sk-border-strong)] p-3 font-mono text-xs outline-none focus:border-[#2192EB]"
+          className="min-h-[clamp(280px,48vh,560px)] w-full flex-1 resize-y rounded-xl border border-[var(--sk-border-strong)] p-3.5 font-mono text-xs leading-relaxed outline-none focus:border-[#2192EB]"
         />
+        <p className="mt-2 text-xs text-[var(--sk-text-3)]">
+          说明：本工具仅在浏览器本地做解码展示与时间计算，不校验签名，密钥与令牌绝不出本机。
+        </p>
       </div>
 
-      {parsed && !parsed.isValid && (
-        <div className="rounded border border-red-200 bg-red-50 p-3 text-sm font-bold text-red-600">{parsed.reason}</div>
-      )}
-
-      {parsed?.isValid && (
-        <div className="space-y-4">
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm font-bold">Header</span>
-              <CopyButton text={JSON.stringify(parsed.header, null, 2)} />
+      <div className="flex flex-col gap-4">
+        {parsed && !parsed.isValid ? (
+          <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-600">{parsed.reason}</div>
+        ) : parsed?.isValid ? (
+          <>
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-sm font-bold">Header</span>
+                <CopyButton text={JSON.stringify(parsed.header, null, 2)} />
+              </div>
+              <pre className="max-h-44 overflow-auto rounded-xl border border-[var(--sk-border-strong)] bg-black p-3 font-mono text-xs text-white">
+                {JSON.stringify(parsed.header, null, 2)}
+              </pre>
             </div>
-            <pre className="max-h-44 overflow-auto rounded-xl border border-[var(--sk-border-strong)] bg-black p-3 font-mono text-xs text-white">
-              {JSON.stringify(parsed.header, null, 2)}
-            </pre>
-          </div>
 
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm font-bold">Payload</span>
-              <CopyButton text={JSON.stringify(parsed.payload, null, 2)} />
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-sm font-bold">Payload</span>
+                <CopyButton text={JSON.stringify(parsed.payload, null, 2)} />
+              </div>
+              <pre className="max-h-80 overflow-auto rounded-xl border border-[var(--sk-border-strong)] bg-black p-3 font-mono text-xs text-white">
+                {JSON.stringify(parsed.payload, null, 2)}
+              </pre>
             </div>
-            <pre className="max-h-72 overflow-auto rounded-xl border border-[var(--sk-border-strong)] bg-black p-3 font-mono text-xs text-white">
-              {JSON.stringify(parsed.payload, null, 2)}
-            </pre>
-          </div>
 
-          {rows.length > 0 && (
-            <div className="space-y-2">
-              {rows.map(([label, value]) => (
-                <div key={label} className="flex items-center justify-between gap-4 rounded-xl border border-[var(--sk-border-strong)] px-4 py-2">
-                  <span className="text-sm font-bold text-[var(--sk-text-3)]">{label}</span>
-                  <span className="flex items-center gap-2 font-mono text-sm">{value}</span>
-                </div>
-              ))}
+            {rows.length > 0 && (
+              <div className="space-y-2">
+                {rows.map(([label, value]) => (
+                  <div key={label} className="flex items-center justify-between gap-4 rounded-xl border border-[var(--sk-border-strong)] px-4 py-2">
+                    <span className="text-sm font-bold text-[var(--sk-text-3)]">{label}</span>
+                    <span className="flex items-center gap-2 font-mono text-sm">{value}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--sk-border-strong)] px-4 py-2">
+              <span className="text-sm font-bold text-[var(--sk-text-3)]">Signature（{parsed.signature.length} 字符）</span>
+              <span className="flex items-center gap-2 font-mono text-xs">
+                <code className="max-w-md truncate">{parsed.signature}</code>
+                <CopyButton text={parsed.signature} label="" className="px-2 py-1 text-xs" />
+              </span>
             </div>
-          )}
-
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--sk-border-strong)] px-4 py-2">
-            <span className="text-sm font-bold text-[var(--sk-text-3)]">Signature（{parsed.signature.length} 字符）</span>
-            <span className="flex items-center gap-2 font-mono text-xs">
-              <code className="max-w-md truncate">{parsed.signature}</code>
-              <CopyButton text={parsed.signature} label="" className="px-2 py-1 text-xs" />
-            </span>
+          </>
+        ) : (
+          <div className="flex min-h-[clamp(280px,48vh,560px)] flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--sk-border-strong)] text-sm text-[var(--sk-text-3)]">
+            在左侧粘贴三段式 JWT，右侧实时展示 Header、Payload 与过期时间
           </div>
-
-          <p className="text-xs text-[var(--sk-text-3)]">
-            说明：本工具仅做解码展示与时间计算，不校验签名。签名校验需密钥，请使用服务端完成。
-          </p>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }

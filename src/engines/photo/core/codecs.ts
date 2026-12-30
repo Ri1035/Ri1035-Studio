@@ -1,6 +1,5 @@
 import { FORMAT_MIME, type FormatId } from './types'
 import { detectFormat } from './format'
-import { heicToJpegBlob } from './heic'
 
 export { detectFormat }
 
@@ -85,18 +84,17 @@ async function decodeJsquash(buffer: ArrayBuffer, format: FormatId): Promise<Ima
   }
 }
 
-/** 统一解码入口：HEIC 预转 → 原生解码优先 → jSquash 回退 */
+/** 统一静态图解码入口（不含 HEIC 转换，HEIC 由主线程预转后传入）：原生解码优先 → jSquash 回退 */
 export async function decodeImage(
   buffer: ArrayBuffer,
   mime: string,
   name: string,
 ): Promise<ImageData> {
-  let blob = new Blob([buffer], { type: mime || 'application/octet-stream' })
-  let format = detectFormat(name, mime)
+  const blob = new Blob([buffer], { type: mime || 'application/octet-stream' })
+  const format = detectFormat(name, mime)
 
   if (format === 'heic') {
-    blob = await heicToJpegBlob(blob)
-    format = 'jpeg'
+    throw new Error('HEIC 需在主线程预转后解码')
   }
 
   if (format !== 'gif') {

@@ -77,64 +77,70 @@ export default function ShaTool() {
         </div>
       </div>
 
-      <div>
-        <label className="mb-2 block text-sm font-bold" htmlFor="sha-text">
-          文本哈希
-        </label>
-        <textarea
-          id="sha-text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          spellCheck={false}
-          placeholder="输入要计算哈希的文本…"
-          className="h-28 w-full resize-y rounded-xl border border-[var(--sk-border-strong)] p-3 font-mono text-sm outline-none focus:border-[#2192EB]"
-        />
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={handleText}
-            disabled={busy}
-            className="rounded border border-transparent bg-[#2192EB] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#177FD1] disabled:opacity-50"
-          >
-            计算哈希
-          </button>
-          {textHash && (
-            <span className="flex items-center gap-2 font-mono text-sm">
-              <code className="max-w-xl break-all rounded bg-black px-2 py-1 text-white">{textHash}</code>
-              <CopyButton text={textHash} label="" className="px-2 py-1 text-xs" />
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="border-t-2 border-black pt-5">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-sm font-bold">文件哈希（{algorithm}）</span>
-          <input
-            ref={fileRef}
-            type="file"
-            onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
-            className="hidden"
+      <div className="grid flex-1 gap-6 lg:grid-cols-2">
+        <div className="flex flex-col">
+          <label className="mb-2 block text-sm font-bold" htmlFor="sha-text">
+            文本哈希
+          </label>
+          <textarea
+            id="sha-text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            spellCheck={false}
+            placeholder="输入要计算哈希的文本…"
+            className="min-h-[clamp(200px,34vh,420px)] w-full flex-1 resize-y rounded-xl border border-[var(--sk-border-strong)] p-3.5 font-mono text-sm outline-none focus:border-[#2192EB]"
           />
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            className="rounded-xl border border-[var(--sk-border-strong)] bg-[var(--sk-surface)] px-3 py-1.5 text-sm font-bold transition-colors hover:bg-[#177FD1]/5"
-          >
-            选择文件
-          </button>
-        </div>
-        {fileName && (
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-sm font-bold text-[var(--sk-text-2)]">{fileName}</span>
-            {fileHash && (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={handleText}
+              disabled={busy}
+              className="rounded-xl border border-transparent bg-[#2192EB] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#177FD1] disabled:opacity-50"
+            >
+              计算哈希
+            </button>
+            {textHash && (
               <span className="flex items-center gap-2 font-mono text-sm">
-                <code className="max-w-xl break-all rounded bg-black px-2 py-1 text-white">{fileHash}</code>
-                {fileHash !== '计算中…' && <CopyButton text={fileHash} label="" className="px-2 py-1 text-xs" />}
+                <code className="max-w-xl break-all rounded-lg bg-black px-2.5 py-1 text-white">{textHash}</code>
+                <CopyButton text={textHash} label="" className="px-2 py-1 text-xs" />
               </span>
             )}
           </div>
-        )}
+        </div>
+
+        <div className="flex flex-col rounded-xl border border-[var(--sk-border)] bg-[var(--sk-surface-2)] p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-bold">文件哈希（{algorithm}）</span>
+            <input
+              ref={fileRef}
+              type="file"
+              onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="rounded-xl border border-[var(--sk-border-strong)] bg-[var(--sk-surface)] px-3.5 py-1.5 text-sm font-bold transition-colors hover:bg-[#177FD1]/5"
+            >
+              选择文件
+            </button>
+          </div>
+          {fileName ? (
+            <div className="space-y-3">
+              <div className="text-sm font-bold text-[var(--sk-text-2)]">{fileName}</div>
+              {fileHash && (
+                <div className="flex flex-wrap items-center gap-2 font-mono text-sm">
+                  <code className="max-w-xl break-all rounded-lg bg-black px-2.5 py-1 text-white">{fileHash}</code>
+                  {fileHash !== '计算中…' && <CopyButton text={fileHash} label="" className="px-2 py-1 text-xs" />}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--sk-border-strong)] p-6 text-center text-sm text-[var(--sk-text-3)]">
+              点击右上角选择任意本地文件计算 {algorithm} 校验值，全过程不上传网络
+            </div>
+          )}
+        </div>
       </div>
 
       {error && <div className="rounded border border-red-200 bg-red-50 p-3 text-sm font-bold text-red-600">{error}</div>}

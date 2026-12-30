@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toPng } from 'html-to-image'
+import { HandoffMenu } from '../../../design-system/HandoffMenu'
+import { dataUrlToFile } from '../../../shared/canvasToFile'
 import {
   CODE_LANGUAGES,
   CODE_THEMES,
@@ -73,7 +75,7 @@ export default function CodeToImage() {
           value={code}
           onChange={(e) => setCode(e.target.value)}
           spellCheck={false}
-          className="h-72 w-full resize-y rounded-xl border border-[var(--sk-border-strong)] p-3 font-mono text-sm leading-relaxed outline-none focus:border-[#2192EB]"
+          className="h-[clamp(300px,46vh,560px)] w-full resize-y rounded-xl border border-[var(--sk-border-strong)] p-3 font-mono text-sm leading-relaxed outline-none focus:border-[#2192EB]"
         />
         <div className="mt-3 grid grid-cols-2 gap-4">
           <div>
@@ -144,16 +146,29 @@ export default function CodeToImage() {
       </div>
 
       <div>
-        <div className="mb-2 flex items-center justify-between">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm font-bold">预览（2× 导出）</span>
-          <button
-            type="button"
-            onClick={() => void download()}
-            disabled={busy || !highlighted}
-            className="rounded border border-transparent bg-[#2192EB] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#177FD1] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {busy ? '导出中…' : '下载 PNG'}
-          </button>
+          <div className="flex items-center gap-2">
+            <HandoffMenu
+              kind="raster"
+              size="sm"
+              sourceLabel="开发工具 · 代码转图片"
+              disabled={busy || !highlighted}
+              getFiles={async () => {
+                if (!cardRef.current) return []
+                const dataUrl = await toPng(cardRef.current, { pixelRatio: 2, cacheBust: true })
+                return [dataUrlToFile(dataUrl, `code_${Date.now()}.png`)]
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => void download()}
+              disabled={busy || !highlighted}
+              className="rounded-xl border border-transparent bg-[#2192EB] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-[#177FD1] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {busy ? '导出中…' : '下载 PNG'}
+            </button>
+          </div>
         </div>
         <div
           ref={cardRef}

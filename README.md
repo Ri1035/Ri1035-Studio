@@ -8,14 +8,14 @@
 
 **纯浏览器本地运行的矢量、图标、图像与多媒体统一创作工作台**
 
-[![Version](https://img.shields.io/badge/Version-v1.5-2192EB?style=for-the-badge)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v1.6-2192EB?style=for-the-badge)](./CHANGELOG.md)
 [![Live](https://img.shields.io/badge/Online_Demo-Cloudflare_Pages-2192EB?style=for-the-badge)](https://ri1035-studio.pages.dev)
 [![Privacy](https://img.shields.io/badge/100%25_%E6%9C%AC%E5%9C%B0%E9%9B%B6%E4%B8%8A%E4%BC%A0-FF7B95?style=for-the-badge)](#架构与零拷贝流转)
 [![Stack](https://img.shields.io/badge/React_19_+_Vite_8_+_WASM-B1E0F6?style=for-the-badge&labelColor=142033&color=2192EB)](#技术栈)
 [![Theme](https://img.shields.io/badge/Theme-%23B1E0F6_%7C_%232192EB_%7C_%23FAC1D7_%7C_%23FF7B95-FAC1D7?style=for-the-badge&labelColor=142033)](#设计系统与主题)
 
 <p>
-  <strong>开屏即创作 · 单窗口零拷贝联动 · Ctrl+K 全局 91 工具秒搜 · 侧栏一键收起 · 亮/暗双模式自适应</strong>
+  <strong>开屏即创作 · PWA 离线桌面应用 · 单窗口零拷贝全闭环 · Ctrl+K 91 工具秒搜 · 宽屏自适应大画布</strong>
 </p>
 
 <p>
@@ -49,7 +49,7 @@
 | **全能图片工坊** | `/photo` | **已就绪** | 14 项一体化图像工具：8 控点自由/锁比例裁剪、实时切线网格切图、DPI 物理印刷尺寸标尺、Squoosh 级单图防抖实时压缩分屏对比、Base64 大画布双向编解码、一键滤镜预设与长按对比、IS-Net 批量抠图换底、链式「用结果继续处理」，并无缝融合 **框选消除（PatchMatch + 多核 LaMa）** 与 **拼图工坊（207 套布局 + 长拼图切片）** |
 | **个人主页与总览** | `/home` | **已就绪** | 绝不开屏打扰，仅在点击顶栏右侧「主页」按钮时单窗口按需切换，展示 2×2 四大工坊对称矩阵、微动效画框与外挂模型清单 |
 | **音视频工坊** | `/video` | **已就绪** | 52 项本地剪辑转码工具（多线程 `FFmpeg.wasm` 自建 R2 加速 + 原生 `WebCodecs`），支持秒搜/收藏/历史/取消，抽帧与 GIF 一键零拷贝直发图片/矢量工坊 |
-| **开发工具** | `/tools` | **已就绪** | 20 款高频编码/格式化/配色/代码转图/二维码/Markdown/Mermaid/KaTeX 全路由按需懒加载，适配亮/暗双模式 |
+| **开发工具** | `/tools` | **已就绪** | 20 款高频编码/格式化/配色/代码转图/二维码/条形码/Markdown/Mermaid/KaTeX 全宽双栏自适应大视口，5 大可视化出图工具一键内存直发图片/拼图/矢量工坊 |
 
 ---
 

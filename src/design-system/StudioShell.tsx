@@ -21,11 +21,13 @@ import {
   Wrench,
 } from 'lucide-react'
 import { inspectAllAiModels } from '../engines/ai/modelHub'
-import type { CommandEntry } from '../shared/commandIndex'
+import { findCommandByLocation, type CommandEntry } from '../shared/commandIndex'
+import { useRecentToolsStore } from '../shared/recentToolsStore'
 import { useSidebarStore, type SidebarStudioKey } from '../shared/sidebarStore'
 import { useThemeStore } from '../shared/themeStore'
+import { useDocumentTitle } from '../shared/useDocumentTitle'
 import { APP_NAME, APP_VERSION } from '../version'
-import { AiModelCenterModal } from './AiModelCenterModal'
+import { AiModelCenterModal, type ControlCenterTab } from './AiModelCenterModal'
 import { CommandPaletteModal } from './CommandPaletteModal'
 
 type StudioId = 'vector' | 'photo' | 'video' | 'tools' | 'home'
@@ -63,23 +65,42 @@ function isEditableTarget(target: EventTarget | null): boolean {
 export interface StudioShellProps {
   children: ReactNode
   onPrefetchRoute?: (route: string) => void
+  /** 由顶层 useDeferredValue(location) 提供的异步路由加载状态，驱动顶栏流光条 */
+  isRouting?: boolean
 }
 
-export function StudioShell({ children, onPrefetchRoute }: StudioShellProps) {
-  const { pathname } = useLocation()
+export function StudioShell({ children, onPrefetchRoute, isRouting = false }: StudioShellProps) {
+  const { pathname, search } = useLocation()
   const navigate = useNavigate()
   const active = resolveStudioId(pathname)
   const { preference, setPreference, syncSystem } = useThemeStore()
   const toggleSidebar = useSidebarStore((s) => s.toggle)
+  const recordRecent = useRecentToolsStore((s) => s.record)
+
+  useDocumentTitle(pathname, search)
+
+  // 自动记录当前访问的子工具，为 Ctrl+K 面板提供「最近使用」置顶入口
+  useEffect(() => {
+    const matched = findCommandByLocation(pathname, search)
+    if (matched && matched.group !== 'system') {
+      recordRecent(matched.id)
+    }
+  }, [pathname, search, recordRecent])
 
   const [isPending, startTransition] = useTransition()
   const [controlCenterOpen, setControlCenterOpen] = useState(false)
+  const [controlCenterTab, setControlCenterTab] = useState<ControlCenterTab>('general')
   const [commandOpen, setCommandOpen] = useState(false)
   const [cachedModelCount, setCachedModelCount] = useState(0)
 
   const navRef = useRef<HTMLElement>(null)
   const sliderRef = useRef<HTMLSpanElement>(null)
   const tabRefs = useRef<Partial<Record<Exclude<StudioId, 'home'>, HTMLAnchorElement | null>>>({})
+
+  const openControlCenter = useCallback((tab: ControlCenterTab = 'general') => {
+    setControlCenterTab(tab)
+    setControlCenterOpen(true)
+  }, [])
 
   const refreshModelCount = useCallback(async () => {
     try {
@@ -110,7 +131,7 @@ export function StudioShell({ children, onPrefetchRoute }: StudioShellProps) {
     return () => mq.removeEventListener('change', onChange)
   }, [syncSystem])
 
-  // 全局快捷键：Ctrl/Cmd+K 打开 91 工具秒搜；Ctrl/Cmd+B 或非输入态 `[` 切换当前工坊侧栏收起
+  // 全局快捷键：Ctrl/Cmd+K 秒搜；Ctrl/Cmd+B 或非输入态 `[` 收起侧栏；非输入态 `?` 打开快捷键速查
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey
@@ -126,16 +147,21 @@ export function StudioShell({ children, onPrefetchRoute }: StudioShellProps) {
         }
         return
       }
-      if (!mod && !e.altKey && e.key === '[' && !isEditableTarget(e.target)) {
-        if (active !== 'home') {
-          e.preventDefault()
+      if (!mod && !e.altKey && !isEditableTarget(e.target)) {
+        if (e.key === '[' && active !== 'home') {
           toggleSidebar(active as SidebarStudioKey)
+          return
+        }
+        if (e.key === '?') {
+          e.preventDefault()
+          setCommandOpen(false)
+          openControlCenter('shortcuts')
         }
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [active, toggleSidebar])
+  }, [active, toggleSidebar, openControlCenter])
 
   // 顶栏滑动高亮胶囊直写 DOM Ref（零额外 React 重渲染，支持 ResizeObserver 实时贴合）
   const syncPill = useCallback(() => {
@@ -168,7 +194,6 @@ export function StudioShell({ children, onPrefetchRoute }: StudioShellProps) {
     return () => ro.disconnect()
   }, [syncPill])
 
-  // 使用 React 19 startTransition 防白闪路由切换，保持原页面稳定直至新工坊就绪
   const navigateSmooth = useCallback(
     (to: string) => {
       onPrefetchRoute?.(to)
@@ -194,16 +219,18 @@ export function StudioShell({ children, onPrefetchRoute }: StudioShellProps) {
         navigateSmooth(entry.route)
         return
       }
-      if (entry.action === 'open-control-center') setControlCenterOpen(true)
+      if (entry.action === 'open-control-center') openControlCenter('general')
+      else if (entry.action === 'open-shortcuts') openControlCenter('shortcuts')
       else if (entry.action === 'theme-light') setPreference('light')
       else if (entry.action === 'theme-dark') setPreference('dark')
       else if (entry.action === 'theme-system') setPreference('system')
     },
-    [navigateSmooth, setPreference],
+    [navigateSmooth, openControlCenter, setPreference],
   )
 
   const ThemeIcon = preference === 'dark' ? Moon : preference === 'light' ? Sun : Monitor
   const themeLabel = preference === 'dark' ? '深色' : preference === 'light' ? '浅色' : '自动'
+  const showProgress = isPending || isRouting
 
   return (
     <div className="sk-shell">
@@ -277,8 +304,8 @@ export function StudioShell({ children, onPrefetchRoute }: StudioShellProps) {
             <button
               type="button"
               className={`sk-tool-pill${controlCenterOpen ? ' is-active' : ''}`}
-              onClick={() => setControlCenterOpen(true)}
-              title={`模型与外观中心（当前主题：${themeLabel} · 已缓存 ${cachedModelCount} 套模型）`}
+              onClick={() => openControlCenter('general')}
+              title={`模型与外观中心（当前主题：${themeLabel} · 已缓存 ${cachedModelCount} 套模型 · 按 ? 查快捷键）`}
               aria-label={`模型与外观中心（当前主题：${themeLabel}）`}
             >
               <span className={`sk-dot ${cachedModelCount > 0 ? 'ok' : 'accent'}`} />
@@ -291,7 +318,7 @@ export function StudioShell({ children, onPrefetchRoute }: StudioShellProps) {
         </div>
 
         {/* 弱网切路由时的 2px 晴蓝樱粉流光加载条 */}
-        <div className={`sk-nav-progress${isPending ? ' is-active' : ''}`} aria-hidden="true" />
+        <div className={`sk-nav-progress${showProgress ? ' is-active' : ''}`} aria-hidden="true" />
       </header>
 
       <main className="sk-main">
@@ -302,6 +329,8 @@ export function StudioShell({ children, onPrefetchRoute }: StudioShellProps) {
 
       <AiModelCenterModal
         open={controlCenterOpen}
+        activeTab={controlCenterTab}
+        onTabChange={setControlCenterTab}
         onClose={() => setControlCenterOpen(false)}
         onChanged={() => void refreshModelCount()}
       />

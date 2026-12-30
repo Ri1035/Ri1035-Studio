@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowRight,
+  Clock,
   Compass,
   Cpu,
   Film,
@@ -11,11 +12,13 @@ import {
   X,
 } from 'lucide-react'
 import {
+  STUDIO_COMMANDS,
   searchStudioCommands,
   TOTAL_STUDIO_TOOLS,
   type CommandEntry,
   type CommandGroupId,
 } from '../shared/commandIndex'
+import { useRecentToolsStore } from '../shared/recentToolsStore'
 
 interface Props {
   open: boolean
@@ -45,7 +48,26 @@ export function CommandPaletteModal({ open, onClose, onSelectEntry, onHoverRoute
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
 
-  const results = useMemo(() => searchStudioCommands(query, 28), [query])
+  const recentIds = useRecentToolsStore((s) => s.ids)
+  const clearRecent = useRecentToolsStore((s) => s.clear)
+
+  const isBlankQuery = query.trim().length === 0
+
+  const { results, recentCount } = useMemo(() => {
+    if (!isBlankQuery) {
+      return { results: searchStudioCommands(query, 28), recentCount: 0 }
+    }
+    const recentEntries = recentIds
+      .map((id) => STUDIO_COMMANDS.find((c) => c.id === id))
+      .filter((c): c is CommandEntry => Boolean(c))
+    const recentSet = new Set(recentEntries.map((c) => c.id))
+    const featured = searchStudioCommands('', 20).filter((c) => !recentSet.has(c.id))
+    return {
+      results: [...recentEntries, ...featured],
+      recentCount: recentEntries.length,
+    }
+  }, [isBlankQuery, query, recentIds])
+
   const safeIndex = results.length > 0 ? Math.min(activeIndex, results.length - 1) : 0
 
   useEffect(() => {
@@ -140,32 +162,54 @@ export function CommandPaletteModal({ open, onClose, onSelectEntry, onHoverRoute
             results.map((entry, idx) => {
               const Icon = groupIcon(entry.group)
               const active = idx === safeIndex
+              const showRecentHead = isBlankQuery && recentCount > 0 && idx === 0
+              const showFeaturedHead = isBlankQuery && recentCount > 0 && idx === recentCount
               return (
-                <button
-                  key={entry.id}
-                  type="button"
-                  role="option"
-                  aria-selected={active}
-                  data-cmd-idx={idx}
-                  className={`sk-cmd-item${active ? ' is-active' : ''}`}
-                  onMouseEnter={() => {
-                    setActiveIndex(idx)
-                    if (entry.route) onHoverRoute?.(entry.route)
-                  }}
-                  onClick={() => pick(entry)}
-                >
-                  <span className={`sk-cmd-icon group-${entry.group}`}>
-                    <Icon size={15} />
-                  </span>
-                  <span className="sk-cmd-text">
-                    <span className="sk-cmd-title-row">
-                      <strong>{entry.title}</strong>
-                      <span className="sk-cmd-group">{entry.groupLabel}</span>
+                <div key={entry.id}>
+                  {showRecentHead && (
+                    <div className="sk-cmd-section-head">
+                      <span>
+                        <Clock size={11} /> 最近使用
+                      </span>
+                      <button
+                        type="button"
+                        className="sk-cmd-section-clear"
+                        onClick={() => clearRecent()}
+                      >
+                        清除记录
+                      </button>
+                    </div>
+                  )}
+                  {showFeaturedHead && (
+                    <div className="sk-cmd-section-head">
+                      <span>常用推荐</span>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    data-cmd-idx={idx}
+                    className={`sk-cmd-item${active ? ' is-active' : ''}`}
+                    onMouseEnter={() => {
+                      setActiveIndex(idx)
+                      if (entry.route) onHoverRoute?.(entry.route)
+                    }}
+                    onClick={() => pick(entry)}
+                  >
+                    <span className={`sk-cmd-icon group-${entry.group}`}>
+                      <Icon size={15} />
                     </span>
-                    <small>{entry.desc}</small>
-                  </span>
-                  <ArrowRight size={13} className="sk-cmd-arrow" />
-                </button>
+                    <span className="sk-cmd-text">
+                      <span className="sk-cmd-title-row">
+                        <strong>{entry.title}</strong>
+                        <span className="sk-cmd-group">{entry.groupLabel}</span>
+                      </span>
+                      <small>{entry.desc}</small>
+                    </span>
+                    <ArrowRight size={13} className="sk-cmd-arrow" />
+                  </button>
+                </div>
               )
             })
           )}
@@ -173,7 +217,8 @@ export function CommandPaletteModal({ open, onClose, onSelectEntry, onHoverRoute
 
         <div className="sk-cmd-foot">
           <span>
-            <kbd>↑</kbd> <kbd>↓</kbd> 切换 · <kbd>Enter</kbd> 直达 · <kbd>Ctrl+B</kbd> 收起侧栏
+            <kbd>↑</kbd> <kbd>↓</kbd> 切换 · <kbd>Enter</kbd> 直达 · <kbd>Ctrl+B</kbd> 收起侧栏 ·{' '}
+            <kbd>?</kbd> 快捷键
           </span>
           <span>共 {TOTAL_STUDIO_TOOLS} 项本地工具 · 零上传</span>
         </div>

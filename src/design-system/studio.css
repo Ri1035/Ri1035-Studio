@@ -1998,3 +1998,166 @@
     animation: none;
   }
 }
+
+
+/* ── v1.6 控制中心分页、PWA 桌面应用卡、快捷键速查与速搜最近使用分组 ── */
+.sk-ctrl-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--sk-r-pill);
+  background: var(--sk-surface-2);
+  border: 1px solid var(--sk-border);
+  flex-shrink: 0;
+}
+
+.sk-ctrl-tab {
+  height: 26px;
+  padding: 0 11px;
+  border-radius: var(--sk-r-pill);
+  border: none;
+  background: transparent;
+  color: var(--sk-text-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.sk-ctrl-tab:hover {
+  color: var(--sk-text);
+}
+
+.sk-ctrl-tab.is-active {
+  background: var(--sk-surface);
+  color: var(--sk-accent);
+  box-shadow: var(--sk-shadow-xs);
+}
+
+.sk-pwa-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: var(--sk-r-md);
+  background: linear-gradient(135deg, rgba(177, 224, 246, 0.18), rgba(250, 193, 215, 0.14));
+  border: 1px solid var(--sk-border-strong);
+}
+
+.sk-pwa-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--sk-surface);
+  border: 1px solid var(--sk-border);
+  color: var(--sk-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sk-shortcuts-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sk-shortcut-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sk-shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: var(--sk-r-sm);
+  background: var(--sk-surface-2);
+  border: 1px solid var(--sk-border);
+  font-size: 12.5px;
+  color: var(--sk-text);
+}
+
+.sk-shortcut-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.sk-shortcut-key-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sk-shortcut-plus {
+  font-size: 11px;
+  color: var(--sk-text-3);
+}
+
+.sk-shortcut-keys kbd {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--sk-surface);
+  border: 1px solid var(--sk-border-strong);
+  box-shadow: 0 1px 0 var(--sk-border);
+  color: var(--sk-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sk-cmd-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sk-text-3);
+}
+
+.sk-cmd-section-head > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sk-cmd-section-clear {
+  border: none;
+  background: transparent;
+  color: var(--sk-text-3);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.sk-cmd-section-clear:hover {
+  background: var(--sk-surface-2);
+  color: var(--sk-text);
+}
+
+@media (max-width: 600px) {
+  .sk-pwa-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

@@ -1872,7 +1872,7 @@
 .long-preview {
   display: block;
   width: 100%;
-  max-width: 720px;
+  max-width: min(920px, 100%);
   height: auto;
   border-radius: 2px;
   box-shadow: 0 6px 28px rgba(0, 0, 0, 0.12);
@@ -1882,7 +1882,7 @@
   position: sticky;
   bottom: 0;
   width: 100%;
-  max-width: 720px;
+  max-width: min(920px, 100%);
   display: flex;
   align-items: center;
   justify-content: space-between;

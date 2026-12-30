@@ -46,7 +46,7 @@ export default function MarkdownTool() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           spellCheck={false}
-          className="h-[480px] w-full resize-y rounded-xl border border-[var(--sk-border-strong)] p-3 font-mono text-sm leading-relaxed outline-none focus:border-[#2192EB]"
+          className="h-[clamp(420px,62vh,760px)] w-full resize-y rounded-xl border border-[var(--sk-border-strong)] p-3 font-mono text-sm leading-relaxed outline-none focus:border-[#2192EB]"
         />
         <div className="mt-1 flex items-center justify-between">
           <p className="text-xs text-[var(--sk-text-3)]">约 {wordCount} 字符</p>
@@ -64,7 +64,7 @@ export default function MarkdownTool() {
           <span className="text-sm font-bold">渲染结果</span>
           <CopyButton text={input} label="复制 Markdown" />
         </div>
-        <div className="prose-sm h-[480px] max-w-none overflow-auto rounded-xl border border-[var(--sk-border-strong)] bg-[var(--sk-surface)] p-4 md-markdown">
+        <div className="prose-sm h-[clamp(420px,62vh,760px)] max-w-none overflow-auto rounded-xl border border-[var(--sk-border-strong)] bg-[var(--sk-surface)] p-4 md-markdown">
           <ReactMarkdown remarkPlugins={[remarkGfm]}>{input}</ReactMarkdown>
         </div>
       </div>

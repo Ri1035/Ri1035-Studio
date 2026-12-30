@@ -1,0 +1,59 @@
+{
+  "name": "Ri1035-Studio · 纯本地矢量与多媒体创作工作台",
+  "short_name": "Ri1035-Studio",
+  "description": "面向设计师、独立开发者与内容创作者的纯本地离线工作台：亚像素矢量化、1:1 图标套件、批量修图、框选消除、拼图排版、本地音视频剪辑与开发工具。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F5F9FD",
+  "theme_color": "#2192EB",
+  "lang": "zh-CN",
+  "categories": ["graphics", "design", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/icon-light-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-light-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "矢量与图标",
+      "short_name": "矢量",
+      "url": "/",
+      "icons": [{ "src": "/icon-light-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "图片工坊",
+      "short_name": "图片",
+      "url": "/photo",
+      "icons": [{ "src": "/icon-light-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "音视频工坊",
+      "short_name": "音视频",
+      "url": "/video",
+      "icons": [{ "src": "/icon-light-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "开发工具",
+      "short_name": "开发",
+      "url": "/tools",
+      "icons": [{ "src": "/icon-light-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

@@ -9,7 +9,7 @@ export interface CommandEntry {
   title: string
   desc: string
   route?: string
-  action?: 'open-control-center' | 'theme-light' | 'theme-dark' | 'theme-system'
+  action?: 'open-control-center' | 'open-shortcuts' | 'theme-light' | 'theme-dark' | 'theme-system'
   keywords: string[]
 }
 
@@ -243,6 +243,15 @@ const SYSTEM_COMMANDS: CommandEntry[] = [
     keywords: ['model', 'ai', 'cache', '模型', '缓存', '设置'],
   },
   {
+    id: 'sys-shortcuts',
+    group: 'system',
+    groupLabel: '系统设置',
+    title: '查看全部键盘快捷键',
+    desc: '速查 Ctrl+K 秒搜、Ctrl+B 收起侧栏、粘贴、撤销与画布导航',
+    action: 'open-shortcuts',
+    keywords: ['shortcut', 'hotkey', 'keyboard', '快捷键', '帮助', '问号'],
+  },
+  {
     id: 'sys-theme-light',
     group: 'system',
     groupLabel: '系统设置',
@@ -339,4 +348,33 @@ export function searchStudioCommands(query: string, limit = 24): CommandEntry[] 
 
   scored.sort((a, b) => b.score - a.score)
   return scored.slice(0, limit).map((s) => s.entry)
+}
+
+/** 根据当前 URL（pathname + search）反查对应的工具索引条目，用于动态标题与最近使用记忆 */
+export function findCommandByLocation(pathname: string, search: string): CommandEntry | undefined {
+  const params = new URLSearchParams(search)
+
+  if (pathname === '/' || pathname === '/vector') {
+    const tab = params.get('tab') || 'r2v'
+    return STUDIO_COMMANDS.find((c) => c.route === `/?tab=${tab}`)
+  }
+
+  if (pathname === '/photo') {
+    const mode = params.get('mode') || 'resize'
+    return STUDIO_COMMANDS.find((c) => c.route === `/photo?mode=${mode}`)
+  }
+
+  if (pathname.startsWith('/video/tool/')) {
+    return STUDIO_COMMANDS.find((c) => c.route === pathname)
+  }
+
+  if (pathname.startsWith('/tools/')) {
+    return STUDIO_COMMANDS.find((c) => c.route === pathname)
+  }
+
+  if (pathname.startsWith('/home')) {
+    return STUDIO_COMMANDS.find((c) => c.id === 'sys-home')
+  }
+
+  return undefined
 }

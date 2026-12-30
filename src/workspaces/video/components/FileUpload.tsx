@@ -12,6 +12,14 @@ interface FileUploadProps {
   sublabel?: string
 }
 
+function acceptBadges(accept: string): string[] {
+  if (!accept || accept === '*') return ['MP4', 'WebM', 'MOV', 'MP3', 'WAV', '纯本地']
+  if (accept.includes('video')) return ['MP4', 'WebM', 'MOV', 'MKV', 'AVI', '零上传']
+  if (accept.includes('audio')) return ['MP3', 'WAV', 'FLAC', 'AAC', 'OGG', '零上传']
+  if (accept.includes('image')) return ['PNG', 'JPG', 'WebP', 'GIF', '零上传']
+  return ['纯本地引擎', '不上传云端']
+}
+
 export default function FileUpload({
   accept = '*',
   multiple = false,
@@ -40,8 +48,11 @@ export default function FileUpload({
     e.target.value = ''
   }
 
+  const hasFiles = selectedFiles.length > 0
+  const badges = acceptBadges(accept)
+
   return (
-    <div className="w-full">
+    <div className={`video-upload-wrap${hasFiles ? ' has-files' : ' is-empty'}`}>
       <div
         onClick={() => inputRef.current?.click()}
         onDragOver={(e) => {
@@ -53,11 +64,7 @@ export default function FileUpload({
           setDragging(false)
         }}
         onDrop={handleDrop}
-        className="relative rounded-2xl p-9 text-center cursor-pointer transition-all duration-150"
-        style={{
-          border: `1.5px dashed ${dragging ? 'var(--sk-accent)' : 'var(--sk-border-strong)'}`,
-          background: dragging ? 'var(--sk-accent-soft)' : 'var(--sk-surface-2)',
-        }}
+        className={`video-dropzone${hasFiles ? ' is-compact' : ' is-hero'}${dragging ? ' is-dragging' : ''}`}
       >
         <input
           ref={inputRef}
@@ -67,42 +74,40 @@ export default function FileUpload({
           onChange={handleChange}
           className="hidden"
         />
-        <div
-          style={{
-            width: 46,
-            height: 46,
-            margin: '0 auto 10px',
-            borderRadius: 14,
-            background: 'var(--ks-bg-elevated)',
-            border: '1px solid var(--ks-border)',
-            color: 'var(--ks-accent)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <UploadCloud size={22} />
+        <div className="video-dropzone-icon">
+          <UploadCloud size={hasFiles ? 18 : 26} />
         </div>
-        <p className="text-sm font-semibold" style={{ color: 'var(--ks-text)', margin: 0 }}>
-          {label || '点击或拖拽文件到这里'}
-        </p>
-        <p className="text-xs mt-1" style={{ color: 'var(--ks-text-secondary)', marginBottom: 0 }}>
-          {sublabel || '所有处理均在浏览器本地完成，文件绝不上传'}
-        </p>
+        <div className="video-dropzone-copy">
+          <p className="video-dropzone-title">
+            {label || (hasFiles ? (multiple ? '继续点击或拖拽添加更多文件' : '点击或拖拽替换当前文件') : '点击选择或拖拽媒体文件到这里')}
+          </p>
+          <p className="video-dropzone-sub">
+            {sublabel || '基于 FFmpeg.wasm 多线程与 WebCodecs，所有处理均在浏览器本地完成，文件绝不上传'}
+          </p>
+        </div>
+        {!hasFiles && (
+          <div className="video-dropzone-badges" aria-hidden="true">
+            {badges.map((b) => (
+              <span key={b} className="video-dropzone-badge">
+                {b}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
-      {selectedFiles.length > 0 && (
+      {hasFiles && (
         <div className="mt-4 space-y-2">
           {selectedFiles.map((file, i) => (
             <div
               key={`${file.name}-${i}`}
-              className="flex items-center justify-between rounded-xl px-4 py-3 animate-fade-in"
+              className="flex items-center justify-between gap-3 rounded-xl px-4 py-3 animate-fade-in"
               style={{ background: 'var(--ks-bg-subtle)', border: '1px solid var(--ks-border)' }}
             >
-              <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
                 <FileVideo size={18} style={{ color: 'var(--ks-accent)', flexShrink: 0 }} />
-                <div className="min-w-0">
-                  <p className="text-sm font-medium truncate max-w-[260px]" style={{ margin: 0 }}>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium truncate" style={{ margin: 0 }}>
                     {file.name}
                   </p>
                   <p className="text-xs" style={{ color: 'var(--ks-text-secondary)', margin: 0 }}>
@@ -117,8 +122,10 @@ export default function FileUpload({
                     e.stopPropagation()
                     onRemove(i)
                   }}
-                  style={{ color: 'var(--ks-text-tertiary)', padding: 4 }}
+                  className="rounded-lg p-1.5 transition-colors hover:bg-[var(--sk-surface-3)]"
+                  style={{ color: 'var(--ks-text-tertiary)' }}
                   title="移除"
+                  aria-label="移除文件"
                 >
                   <X size={15} />
                 </button>

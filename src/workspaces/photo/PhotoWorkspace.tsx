@@ -111,6 +111,15 @@ export default function PhotoWorkspace({ renderEmbeddedMode }: PhotoWorkspacePro
   const sendFiles = useStudioTransfer((s) => s.sendFiles)
   const sidebarCollapsed = useSidebarStore((s) => s.collapsed.photo)
   const toggleSidebar = useSidebarStore((s) => s.toggle)
+  const setSidebarCollapsed = useSidebarStore((s) => s.setCollapsed)
+
+  // 桌面窄屏笔记本（1025px~1180px）进入嵌入式框选消除/拼图时自动将外侧栏收起为 54px 迷你轨，给画布留足空间
+  useEffect(() => {
+    if (!isEmbedded || typeof window === 'undefined') return
+    if (window.innerWidth > 1024 && window.innerWidth <= 1180) {
+      setSidebarCollapsed('photo', true)
+    }
+  }, [isEmbedded, setSidebarCollapsed])
 
   const selectedTask = tasks.find((t) => t.id === selectedId) ?? tasks[0] ?? null
   const firstPreviewTask = selectedTask?.previewUrl

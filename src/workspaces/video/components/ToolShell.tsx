@@ -7,9 +7,9 @@ interface ToolShellProps {
   maxWidth?: string
 }
 
-export default function ToolShell({ children, maxWidth = 'max-w-3xl' }: ToolShellProps) {
+export default function ToolShell({ children }: ToolShellProps) {
   return (
-    <div className={`${maxWidth} mx-auto animate-fade-in w-full`}>
+    <div className="video-tool-shell animate-fade-in">
       <div className="card video-tool-card">{children}</div>
     </div>
   )
