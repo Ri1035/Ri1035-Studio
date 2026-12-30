@@ -2201,3 +2201,66 @@
     transition: none;
   }
 }
+
+/* 水印面板现代颜色拾取与快捷色板 */
+.photo-scope .wm-color-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.photo-scope .wm-color-well {
+  position: relative;
+  width: 34px;
+  height: 30px;
+  border-radius: 9px;
+  padding: 3px;
+  background: var(--sk-surface);
+  border: 1px solid var(--ks-border-strong);
+  cursor: pointer;
+  display: block;
+  flex-shrink: 0;
+}
+
+.photo-scope .wm-color-well input[type='color'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.photo-scope .wm-color-well span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.12);
+}
+
+.photo-scope .wm-color-swatches {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.photo-scope .wm-color-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ks-border-strong);
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.photo-scope .wm-color-dot:hover {
+  transform: scale(1.12);
+}
+
+.photo-scope .wm-color-dot.is-active {
+  box-shadow: 0 0 0 2px var(--sk-surface), 0 0 0 4px var(--ks-accent);
+}

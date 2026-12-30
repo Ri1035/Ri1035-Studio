@@ -1,7 +1,7 @@
 {
   "name": "ri1035-studio",
   "private": true,
-  "appVersion": "v2.1",
+  "appVersion": "v2.2",
   "type": "module",
   "description": "Ri1035-Studio 纯本地全能矢量、图像、音视频与开发者工作台",
   "scripts": {

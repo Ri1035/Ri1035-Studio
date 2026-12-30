@@ -1170,7 +1170,14 @@ export default function EraserWorkspace() {
           )}
         </div>
 
-        <aside className="eraser-sidebar">
+        <aside className="eraser-sidebar" aria-label="框选消除参数设置">
+          <div className="eraser-inspector-head">
+            <div className="eraser-inspector-title-row">
+              <h2 className="eraser-inspector-title">框选消除</h2>
+              <span className="eraser-inspector-pill">精修与拼图</span>
+            </div>
+            <p className="eraser-inspector-desc">框内智能修补，框外像素逐字节无损保留</p>
+          </div>
           <div className="eraser-sidebar-scroll">
             <div className="eraser-sec">
               <h3 className="eraser-sec-title">操作模式</h3>

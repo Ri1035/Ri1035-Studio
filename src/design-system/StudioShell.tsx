@@ -181,7 +181,15 @@ export function StudioShell({ children, onPrefetchRoute, isRouting = false }: St
       }
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    const onOpenCmd = () => setCommandOpen(true)
+    const onOpenHub = () => openControlCenter('general')
+    window.addEventListener('studio:open-command-palette', onOpenCmd)
+    window.addEventListener('studio:open-control-center', onOpenHub)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('studio:open-command-palette', onOpenCmd)
+      window.removeEventListener('studio:open-control-center', onOpenHub)
+    }
   }, [active, toggleSidebar, openControlCenter])
 
   // 顶栏滑动高亮胶囊直写 DOM Ref（零额外 React 重渲染，支持 ResizeObserver 实时贴合）

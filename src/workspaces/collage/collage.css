@@ -93,6 +93,7 @@
 .collage-scope .app-body {
   flex: 1;
   display: flex;
+  flex-direction: row-reverse;
   min-height: 0;
 }
 
@@ -267,37 +268,44 @@
 }
 
 .slider::-webkit-slider-runnable-track {
-  height: 4px;
+  height: 6px;
   border-radius: var(--radius-pill);
-  background: var(--sk-surface-3);
+  background: linear-gradient(90deg, rgba(33, 146, 235, 0.26) 0%, rgba(255, 123, 149, 0.22) 100%),
+    var(--sk-surface-3);
+  box-shadow: inset 0 1px 2px rgba(15, 32, 58, 0.08);
 }
 
 .slider::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 16px;
-  height: 16px;
-  margin-top: -6px;
+  width: 17px;
+  height: 17px;
+  margin-top: -5.5px;
   border-radius: 50%;
-  background: var(--sk-surface);
-  border: 2px solid var(--accent);
-  box-shadow: var(--shadow-sm);
-  transition: transform 0.12s;
+  background: #ffffff;
+  border: 2.5px solid #2192eb;
+  box-shadow: 0 2px 6px rgba(15, 32, 58, 0.2);
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease;
 }
 
-.slider::-webkit-slider-thumb:hover { transform: scale(1.14); }
+.slider::-webkit-slider-thumb:hover {
+  transform: scale(1.13);
+  box-shadow: 0 0 0 4px rgba(33, 146, 235, 0.16), 0 3px 8px rgba(15, 32, 58, 0.24);
+}
 
 .slider::-moz-range-track {
-  height: 4px;
+  height: 6px;
   border-radius: var(--radius-pill);
-  background: var(--sk-surface-3);
+  background: linear-gradient(90deg, rgba(33, 146, 235, 0.26) 0%, rgba(255, 123, 149, 0.22) 100%),
+    var(--sk-surface-3);
 }
 
 .slider::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
-  background: var(--sk-surface);
-  border: 2px solid var(--accent);
+  background: #ffffff;
+  border: 2.5px solid #2192eb;
+  box-shadow: 0 2px 6px rgba(15, 32, 58, 0.2);
 }
 
 .slider:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -438,12 +446,12 @@
 .chip:hover { background: var(--accent-soft); color: var(--accent); }
 .chip.is-active { background: var(--accent); color: #fff; }
 
-/* ===== 6. 侧边栏 ===== */
+/* ===== 6. 右侧属性调整栏（与全站右侧 Inspector 对齐） ===== */
 .sidebar {
   width: var(--sidebar-w);
   flex: 0 0 var(--sidebar-w);
   background: var(--panel);
-  border-right: 1px solid var(--border);
+  border-left: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -2459,12 +2467,20 @@
     overflow: hidden;
   }
 
-  .stage {
-    min-height: 44vh;
+  .app-body {
+    flex-direction: column-reverse;
   }
 
   .sidebar {
+    width: 100%;
+    flex: 0 0 auto;
+    border-left: 0;
+    border-top: 1px solid var(--border);
     max-height: 42vh;
+  }
+
+  .stage {
+    min-height: 44vh;
   }
 
   .count-grid {

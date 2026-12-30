@@ -310,7 +310,7 @@
 }
 
 .eraser-sidebar {
-  width: 316px;
+  width: 320px;
   flex: 0 0 auto;
   background: var(--ks-bg-elevated);
   border-left: 1px solid var(--ks-border);
@@ -318,6 +318,44 @@
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
+}
+
+.eraser-inspector-head {
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--ks-border);
+  background: var(--sk-chrome);
+  flex-shrink: 0;
+}
+
+.eraser-inspector-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.eraser-inspector-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ks-text);
+}
+
+.eraser-inspector-pill {
+  padding: 2px 8px;
+  border-radius: var(--ks-radius-pill);
+  background: var(--sk-pink-soft);
+  color: var(--sk-pink);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.eraser-inspector-desc {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ks-text-secondary);
 }
 
 .eraser-sidebar-scroll {
@@ -608,9 +646,7 @@
 @media (max-width: 900px) {
   .eraser-scope {
     height: auto;
-    min-flex: 1;
-  min-height: 0;
-  height: 100%;
+    min-height: 0;
     overflow: visible;
   }
   .eraser-workspace {

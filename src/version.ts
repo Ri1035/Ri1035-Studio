@@ -1,5 +1,5 @@
 export const APP_NAME = 'Ri1035-Studio'
-export const APP_VERSION = 'v2.1'
+export const APP_VERSION = 'v2.2'
 export const APP_AUTHOR = 'Ri1035'
 export const APP_PROFILE = 'https://github.com/Ri1035'
 export const APP_TAGLINE = '纯本地矢量、图像与多媒体创作工作台'
