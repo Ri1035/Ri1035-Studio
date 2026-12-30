@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import {
   FileImage,
+  PanelLeftClose,
+  PanelLeftOpen,
   PenTool,
   Scissors,
   Shapes,
@@ -11,6 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import type { VectorSubTab } from '../../engines/vector/types'
+import { useSidebarStore } from '../../shared/sidebarStore'
 import { useStudioTransfer } from '../../shared/transferStore'
 import { useGlobalFileDrop } from '../../shared/useGlobalFileDrop'
 import { IconPanel } from './IconPanel'
@@ -41,6 +44,8 @@ export default function VectorWorkspace() {
 
   const sendFile = useStudioTransfer((s) => s.sendFile)
   const consumeTransfer = useStudioTransfer((s) => s.consume)
+  const railCollapsed = useSidebarStore((s) => s.collapsed.vector)
+  const toggleSidebar = useSidebarStore((s) => s.toggle)
 
   const setTab = useCallback(
     (tab: VectorSubTab) => {
@@ -116,7 +121,7 @@ export default function VectorWorkspace() {
   const handleSendToStudio = useCallback(
     (dest: 'photo' | 'eraser' | 'collage', file: File) => {
       sendFile(dest, file, '矢量与图标')
-      navigate(`/${dest}`)
+      navigate(dest === 'photo' ? '/photo' : `/photo?mode=${dest}`)
     },
     [navigate, sendFile],
   )
@@ -131,10 +136,22 @@ export default function VectorWorkspace() {
   }, [])
 
   return (
-    <div className="sk-studio">
+    <div className={`sk-studio${railCollapsed ? ' is-rail-collapsed' : ''}`}>
       <aside className="sk-rail" aria-label="矢量工具导航">
         <div>
-          <div className="sk-rail-group-title">矢量与图标</div>
+          <div className="sk-rail-head">
+            <div className="sk-rail-group-title">矢量与图标</div>
+            <button
+              type="button"
+              className="sk-sidebar-toggle"
+              onClick={() => toggleSidebar('vector')}
+              title={railCollapsed ? '展开侧栏 (Ctrl+B)' : '收起侧栏 (Ctrl+B)'}
+              aria-label={railCollapsed ? '展开矢量工具侧栏' : '收起矢量工具侧栏'}
+              aria-expanded={!railCollapsed}
+            >
+              {railCollapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
+            </button>
+          </div>
           <div className="sk-rail-list" role="tablist">
             {SUB_TABS.map((item) => {
               const Icon = item.icon
@@ -145,11 +162,12 @@ export default function VectorWorkspace() {
                   type="button"
                   role="tab"
                   aria-selected={on}
+                  title={railCollapsed ? `${item.label} · ${item.sub}` : undefined}
                   className={`sk-rail-btn${on ? ' is-active' : ''}`}
                   onClick={() => setTab(item.id)}
                 >
                   <Icon size={16} style={{ flex: 'none' }} />
-                  <span style={{ minWidth: 0 }}>
+                  <span className="sk-rail-btn-label-wrap" style={{ minWidth: 0 }}>
                     <span style={{ display: 'block', lineHeight: 1.25 }}>{item.label}</span>
                     <span className="sk-rail-btn-sub">{item.sub}</span>
                   </span>

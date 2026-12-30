@@ -1,7 +1,8 @@
 import { type ComponentType, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
-import { AlertCircle, History, Search, Star, X } from 'lucide-react'
+import { AlertCircle, History, PanelLeftClose, PanelLeftOpen, Search, Star, X } from 'lucide-react'
 import { CATEGORY_LABELS, TOOLS, TOTAL_TOOLS, getToolById, type ToolCategory, type ToolMeta } from '../../../engines/video/data/tools'
+import { useSidebarStore } from '../../../shared/sidebarStore'
 import { useFavorites } from '../hooks/useFavorites'
 import HistoryPanel from './HistoryPanel'
 import ErrorLogPanel from './ErrorLogPanel'
@@ -65,6 +66,8 @@ export function VideoWorkbench() {
   const activeTool = getToolById(resolvedId)
 
   const { favorites, toggleFavorite, isFavorite } = useFavorites()
+  const sidebarCollapsed = useSidebarStore((s) => s.collapsed.video)
+  const toggleSidebar = useSidebarStore((s) => s.toggle)
   const [cat, setCat] = useState<FilterCat>('all')
   const [query, setQuery] = useState('')
   const [showHistory, setShowHistory] = useState(false)
@@ -116,28 +119,40 @@ export function VideoWorkbench() {
 
   return (
     <div className="ws-video video-scope">
-      <div className="video-workbench">
+      <div className={`video-workbench${sidebarCollapsed ? ' is-sidebar-collapsed' : ''}`}>
         <aside className="video-sidebar" aria-label="音视频工具导航">
           <div className="video-sidebar-top">
-            <div className="video-search-box">
-              <Search size={14} className="video-search-icon" />
-              <input
-                type="text"
-                className="video-search-input"
-                placeholder={`搜索 ${TOTAL_TOOLS} 个音视频工具…`}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-              {query && (
-                <button
-                  type="button"
-                  className="video-search-clear"
-                  aria-label="清空搜索"
-                  onClick={() => setQuery('')}
-                >
-                  <X size={13} />
-                </button>
-              )}
+            <div className="video-sidebar-search-row">
+              <div className="video-search-box" style={{ flex: 1, minWidth: 0 }}>
+                <Search size={14} className="video-search-icon" />
+                <input
+                  type="text"
+                  className="video-search-input"
+                  placeholder={`搜索 ${TOTAL_TOOLS} 个音视频工具…`}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+                {query && (
+                  <button
+                    type="button"
+                    className="video-search-clear"
+                    aria-label="清空搜索"
+                    onClick={() => setQuery('')}
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                className="sk-sidebar-toggle"
+                onClick={() => toggleSidebar('video')}
+                title="收起左侧工具栏 (Ctrl+B)"
+                aria-label="收起音视频工具栏"
+                aria-expanded={!sidebarCollapsed}
+              >
+                <PanelLeftClose size={14} />
+              </button>
             </div>
 
             <div className="video-cat-pills" role="tablist" aria-label="音视频分类">
@@ -219,6 +234,17 @@ export function VideoWorkbench() {
             <>
               <header className="video-main-header">
                 <div className="video-main-title-wrap">
+                  {sidebarCollapsed && (
+                    <button
+                      type="button"
+                      className="sk-sidebar-toggle video-expand-btn"
+                      onClick={() => toggleSidebar('video')}
+                      title="展开左侧工具栏 (Ctrl+B)"
+                      aria-label="展开音视频工具栏"
+                    >
+                      <PanelLeftOpen size={15} />
+                    </button>
+                  )}
                   <ToolIcon toolId={activeTool.id} category={activeTool.category} size={19} boxSize={40} />
                   <div>
                     <div className="video-main-title-row">

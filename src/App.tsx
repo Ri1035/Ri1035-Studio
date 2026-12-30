@@ -1,15 +1,17 @@
-import { Suspense, lazy, useCallback } from 'react'
+import { Suspense, useCallback } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { StudioShell } from './design-system/StudioShell'
 import { WorkspaceBoundary } from './design-system/WorkspaceBoundary'
-
-const VectorWorkspace = lazy(() => import('./workspaces/vector/VectorWorkspace'))
-const PhotoWorkspace = lazy(() => import('./workspaces/photo/PhotoWorkspace'))
-const EraserWorkspace = lazy(() => import('./workspaces/eraser/EraserWorkspace'))
-const CollageWorkspace = lazy(() => import('./workspaces/collage/CollageWorkspace'))
-const VideoWorkspace = lazy(() => import('./workspaces/video/VideoWorkspace'))
-const DevToolsWorkspace = lazy(() => import('./workspaces/devtools/DevToolsWorkspace'))
-const HomeWorkspace = lazy(() => import('./workspaces/home/HomeWorkspace'))
+import {
+  LazyCollageWorkspace,
+  LazyDevToolsWorkspace,
+  LazyEraserWorkspace,
+  LazyHomeWorkspace,
+  LazyPhotoWorkspace,
+  LazyVectorWorkspace,
+  LazyVideoWorkspace,
+  prefetchByRoute,
+} from './workspaceLoaders'
 
 function WorkspaceFallback() {
   return (
@@ -34,7 +36,7 @@ export default function App() {
       return (
         <WorkspaceBoundary name="框选消除">
           <Suspense fallback={<WorkspaceFallback />}>
-            <EraserWorkspace />
+            <LazyEraserWorkspace />
           </Suspense>
         </WorkspaceBoundary>
       )
@@ -42,7 +44,7 @@ export default function App() {
     return (
       <WorkspaceBoundary name="拼图工坊">
         <Suspense fallback={<WorkspaceFallback />}>
-          <CollageWorkspace />
+          <LazyCollageWorkspace />
         </Suspense>
       </WorkspaceBoundary>
     )
@@ -50,14 +52,14 @@ export default function App() {
 
   return (
     <BrowserRouter>
-      <StudioShell>
+      <StudioShell onPrefetchRoute={prefetchByRoute}>
         <Suspense fallback={<WorkspaceFallback />}>
           <Routes>
             <Route
               path="/"
               element={
                 <WorkspaceBoundary name="矢量与图标">
-                  <VectorWorkspace />
+                  <LazyVectorWorkspace />
                 </WorkspaceBoundary>
               }
             />
@@ -65,7 +67,7 @@ export default function App() {
               path="/vector"
               element={
                 <WorkspaceBoundary name="矢量与图标">
-                  <VectorWorkspace />
+                  <LazyVectorWorkspace />
                 </WorkspaceBoundary>
               }
             />
@@ -73,7 +75,7 @@ export default function App() {
               path="/home"
               element={
                 <WorkspaceBoundary name="个人主页">
-                  <HomeWorkspace />
+                  <LazyHomeWorkspace />
                 </WorkspaceBoundary>
               }
             />
@@ -81,7 +83,7 @@ export default function App() {
               path="/photo"
               element={
                 <WorkspaceBoundary name="图片工坊">
-                  <PhotoWorkspace renderEmbeddedMode={renderEmbeddedPhotoMode} />
+                  <LazyPhotoWorkspace renderEmbeddedMode={renderEmbeddedPhotoMode} />
                 </WorkspaceBoundary>
               }
             />
@@ -92,7 +94,7 @@ export default function App() {
               path="/video"
               element={
                 <WorkspaceBoundary name="音视频工坊">
-                  <VideoWorkspace />
+                  <LazyVideoWorkspace />
                 </WorkspaceBoundary>
               }
             />
@@ -100,7 +102,7 @@ export default function App() {
               path="/video/tool/:id"
               element={
                 <WorkspaceBoundary name="音视频工坊">
-                  <VideoWorkspace />
+                  <LazyVideoWorkspace />
                 </WorkspaceBoundary>
               }
             />
@@ -108,7 +110,7 @@ export default function App() {
               path="/tools"
               element={
                 <WorkspaceBoundary name="开发工具">
-                  <DevToolsWorkspace />
+                  <LazyDevToolsWorkspace />
                 </WorkspaceBoundary>
               }
             />
@@ -116,7 +118,7 @@ export default function App() {
               path="/tools/:id"
               element={
                 <WorkspaceBoundary name="开发工具">
-                  <DevToolsWorkspace />
+                  <LazyDevToolsWorkspace />
                 </WorkspaceBoundary>
               }
             />

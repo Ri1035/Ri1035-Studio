@@ -8,14 +8,14 @@
 
 **纯浏览器本地运行的矢量、图标、图像与多媒体统一创作工作台**
 
-[![Version](https://img.shields.io/badge/Version-v1.4-2192EB?style=for-the-badge)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v1.5-2192EB?style=for-the-badge)](./CHANGELOG.md)
 [![Live](https://img.shields.io/badge/Online_Demo-Cloudflare_Pages-2192EB?style=for-the-badge)](https://ri1035-studio.pages.dev)
 [![Privacy](https://img.shields.io/badge/100%25_%E6%9C%AC%E5%9C%B0%E9%9B%B6%E4%B8%8A%E4%BC%A0-FF7B95?style=for-the-badge)](#架构与零拷贝流转)
 [![Stack](https://img.shields.io/badge/React_19_+_Vite_8_+_WASM-B1E0F6?style=for-the-badge&labelColor=142033&color=2192EB)](#技术栈)
 [![Theme](https://img.shields.io/badge/Theme-%23B1E0F6_%7C_%232192EB_%7C_%23FAC1D7_%7C_%23FF7B95-FAC1D7?style=for-the-badge&labelColor=142033)](#设计系统与主题)
 
 <p>
-  <strong>开屏即创作 · 单窗口内存零拷贝联动 · 首屏 0 字节 AI 模型负担 · 亮/暗双模式自适应</strong>
+  <strong>开屏即创作 · 单窗口零拷贝联动 · Ctrl+K 全局 91 工具秒搜 · 侧栏一键收起 · 亮/暗双模式自适应</strong>
 </p>
 
 <p>

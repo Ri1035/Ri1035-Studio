@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { Search, X } from 'lucide-react'
+import { PanelLeftClose, PanelLeftOpen, Search, X } from 'lucide-react'
+import { useSidebarStore } from '../../../shared/sidebarStore'
 import { DEV_TOOLS, TOOL_CATEGORIES, getDevToolById } from '../routes'
 import { DevToolIcon } from './DevToolIcon'
 import '../tools.css'
@@ -20,6 +21,8 @@ function loadLastToolId(): string {
 /** 持久化双栏开发工具工作台（作为 /tools 布局路由承载 /tools 与 /tools/:id，切工具不卸载侧栏） */
 export function DevToolsWorkbench({ activeId }: { activeId?: string }) {
   const { id: routeId } = useParams<{ id: string }>()
+  const sidebarCollapsed = useSidebarStore((s) => s.collapsed.tools)
+  const toggleSidebar = useSidebarStore((s) => s.toggle)
   const [query, setQuery] = useState('')
   const resolvedId = activeId ?? routeId ?? loadLastToolId()
   const tool = getDevToolById(resolvedId)
@@ -54,27 +57,39 @@ export function DevToolsWorkbench({ activeId }: { activeId?: string }) {
 
   return (
     <div className="ws-tools tools-scope">
-      <div className="tools-workbench">
+      <div className={`tools-workbench${sidebarCollapsed ? ' is-sidebar-collapsed' : ''}`}>
         <aside className="tools-sidebar" aria-label="开发工具导航">
-          <div className="tools-sidebar-search">
-            <Search size={14} className="tools-search-icon" />
-            <input
-              type="text"
-              className="tools-search-input"
-              placeholder={`搜索 ${DEV_TOOLS.length} 款工具…`}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            {query && (
-              <button
-                type="button"
-                className="tools-search-clear"
-                aria-label="清空搜索"
-                onClick={() => setQuery('')}
-              >
-                <X size={13} />
-              </button>
-            )}
+          <div className="tools-sidebar-search-row">
+            <div className="tools-sidebar-search" style={{ flex: 1, minWidth: 0 }}>
+              <Search size={14} className="tools-search-icon" />
+              <input
+                type="text"
+                className="tools-search-input"
+                placeholder={`搜索 ${DEV_TOOLS.length} 款工具…`}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              {query && (
+                <button
+                  type="button"
+                  className="tools-search-clear"
+                  aria-label="清空搜索"
+                  onClick={() => setQuery('')}
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              className="sk-sidebar-toggle"
+              onClick={() => toggleSidebar('tools')}
+              title="收起左侧工具栏 (Ctrl+B)"
+              aria-label="收起开发工具侧栏"
+              aria-expanded={!sidebarCollapsed}
+            >
+              <PanelLeftClose size={14} />
+            </button>
           </div>
 
           <nav className="tools-sidebar-nav">
@@ -111,6 +126,17 @@ export function DevToolsWorkbench({ activeId }: { activeId?: string }) {
             <>
               <header className="tools-main-header">
                 <div className="tools-main-title-wrap">
+                  {sidebarCollapsed && (
+                    <button
+                      type="button"
+                      className="sk-sidebar-toggle tools-expand-btn"
+                      onClick={() => toggleSidebar('tools')}
+                      title="展开左侧工具栏 (Ctrl+B)"
+                      aria-label="展开开发工具侧栏"
+                    >
+                      <PanelLeftOpen size={15} />
+                    </button>
+                  )}
                   <DevToolIcon name={tool.icon} size={18} />
                   <div>
                     <div className="tools-main-title-row">

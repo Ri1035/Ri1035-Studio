@@ -131,7 +131,7 @@ export function ThumbnailExtract() {
                     type="button"
                     onClick={() => {
                       sendFile('collage', blobToTransferFile(r.blob, r.name), '视频抽帧')
-                      navigate('/collage')
+                      navigate('/photo?mode=collage')
                     }}
                     className="inline-flex items-center gap-1 rounded-full bg-white/90 dark:bg-slate-900/90 px-2.5 py-1 text-xs font-medium text-gray-900 dark:text-slate-100"
                   >

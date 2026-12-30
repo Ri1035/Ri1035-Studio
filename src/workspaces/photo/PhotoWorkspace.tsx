@@ -14,6 +14,7 @@ import type { ModeId } from '../../engines/photo/core/types'
 import { saveBlob } from '../../engines/photo/utils/download'
 import { filterFilesForMode } from '../../engines/photo/utils/fileFilter'
 import { zipBlobs } from '../../engines/photo/utils/zip'
+import { useSidebarStore } from '../../shared/sidebarStore'
 import { useStudioTransfer } from '../../shared/transferStore'
 import { useGlobalFileDrop } from '../../shared/useGlobalFileDrop'
 import { ModeTabs } from './components/ModeTabs'
@@ -108,6 +109,8 @@ export default function PhotoWorkspace({ renderEmbeddedMode }: PhotoWorkspacePro
   const consumeTransfer = useStudioTransfer((s) => s.consume)
   const sendFile = useStudioTransfer((s) => s.sendFile)
   const sendFiles = useStudioTransfer((s) => s.sendFiles)
+  const sidebarCollapsed = useSidebarStore((s) => s.collapsed.photo)
+  const toggleSidebar = useSidebarStore((s) => s.toggle)
 
   const selectedTask = tasks.find((t) => t.id === selectedId) ?? tasks[0] ?? null
   const firstPreviewTask = selectedTask?.previewUrl
@@ -251,8 +254,15 @@ export default function PhotoWorkspace({ renderEmbeddedMode }: PhotoWorkspacePro
 
   return (
     <div className="ws-photo photo-scope">
-      <div className={`photo-workbench${isEmbedded ? ' is-embedded' : ''}`}>
-        <ModeTabs mode={mode} onChange={handleModeChange} />
+      <div
+        className={`photo-workbench${isEmbedded ? ' is-embedded' : ''}${sidebarCollapsed ? ' is-sidebar-collapsed' : ''}`}
+      >
+        <ModeTabs
+          mode={mode}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => toggleSidebar('photo')}
+          onChange={handleModeChange}
+        />
 
         {isEmbedded ? (
           <div className="photo-embedded-host">

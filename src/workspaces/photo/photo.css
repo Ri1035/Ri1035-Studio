@@ -2115,3 +2115,87 @@
   height: 31px;
   font-size: 12.5px;
 }
+
+/* v1.5 图片工坊左侧栏收起（54px 图标迷你轨，嵌入式消除/拼图立即释放 138px 画布） */
+.photo-workbench {
+  transition: grid-template-columns 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.photo-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 4px 6px 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--sk-divider);
+}
+
+.photo-sidebar-brand {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--sk-text-3);
+}
+
+.photo-workbench.is-sidebar-collapsed {
+  grid-template-columns: 54px minmax(0, 1fr) 324px;
+}
+
+.photo-workbench.is-embedded.is-sidebar-collapsed {
+  grid-template-columns: 54px minmax(0, 1fr);
+}
+
+.photo-sidebar.is-collapsed {
+  padding: 8px 6px 10px;
+}
+
+.photo-sidebar.is-collapsed .photo-sidebar-head {
+  padding: 0 0 6px;
+  justify-content: center;
+}
+
+.photo-sidebar.is-collapsed .photo-sidebar-nav {
+  gap: 6px;
+  align-items: center;
+}
+
+.photo-sidebar.is-collapsed .sidebar-group {
+  width: 100%;
+  align-items: center;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--sk-divider);
+}
+
+.photo-sidebar.is-collapsed .sidebar-group:last-child {
+  border-bottom: none;
+}
+
+.photo-sidebar.is-collapsed .sidebar-group-label,
+.photo-sidebar.is-collapsed .mode-tab-text {
+  display: none;
+}
+
+.photo-sidebar.is-collapsed .mode-tab {
+  width: 36px;
+  height: 31px;
+  padding: 0;
+  justify-content: center;
+}
+
+@media (max-width: 1024px) {
+  .photo-sidebar-head {
+    display: none;
+  }
+  .photo-workbench.is-sidebar-collapsed,
+  .photo-workbench.is-embedded.is-sidebar-collapsed {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-workbench {
+    transition: none;
+  }
+}

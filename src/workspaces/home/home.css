@@ -1128,3 +1128,290 @@
     transition: none !important;
   }
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   v1.5 个人主页常驻微动效体系（纯 GPU 合成 + prefers-reduced-motion 守护）
+   ═══════════════════════════════════════════════════════════════ */
+
+@keyframes homeGradientFlow {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes homeFloatDriftA {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(8px, -14px, 0) rotate(12deg);
+  }
+}
+
+@keyframes homeFloatDriftB {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(-10px, 12px, 0) rotate(-14deg);
+  }
+}
+
+@keyframes homeSparkSpin {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.16) rotate(16deg);
+  }
+}
+
+@keyframes homeRadarPing {
+  0% {
+    box-shadow: 0 0 0 0 rgba(15, 138, 101, 0.42);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(15, 138, 101, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(15, 138, 101, 0);
+  }
+}
+
+@keyframes homeTrackBreathe {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.94;
+  }
+  50% {
+    transform: scaleX(0.92);
+    opacity: 1;
+  }
+}
+
+@keyframes homeSheenSweep {
+  0%,
+  65% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  100% {
+    transform: translateX(280%) skewX(-22deg);
+  }
+}
+
+@keyframes homePrimaryBarFlow {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+.ws-home-headline-accent {
+  background: linear-gradient(110deg, #2192eb 0%, #58b4f3 30%, #ff7b95 62%, #2192eb 100%);
+  background-size: 220% 220%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: homeGradientFlow 8s ease-in-out infinite;
+}
+
+.ws-kicker-spark {
+  animation: homeSparkSpin 4.6s ease-in-out infinite;
+}
+
+/* Hero 两侧微尘几何浮标 */
+.ws-hero-ambience {
+  position: absolute;
+  inset: -12px 0 auto 0;
+  height: 310px;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.ws-float-orb,
+.ws-float-node {
+  position: absolute;
+  opacity: 0.65;
+}
+
+.ws-float-orb {
+  border-radius: 50%;
+  border: 2px solid rgba(33, 146, 235, 0.28);
+  background: radial-gradient(circle at 30% 30%, rgba(177, 224, 246, 0.45), transparent 72%);
+}
+
+.ws-float-orb.is-orb-1 {
+  width: 28px;
+  height: 28px;
+  top: 38px;
+  left: 9%;
+  animation: homeFloatDriftA 9.5s ease-in-out infinite;
+}
+
+.ws-float-orb.is-orb-2 {
+  width: 22px;
+  height: 22px;
+  top: 158px;
+  right: 11%;
+  border-color: rgba(255, 123, 149, 0.34);
+  background: radial-gradient(circle at 30% 30%, rgba(250, 193, 215, 0.5), transparent 72%);
+  animation: homeFloatDriftB 11.2s ease-in-out infinite;
+}
+
+.ws-float-node {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 2px solid rgba(255, 123, 149, 0.36);
+  background: var(--sk-surface);
+}
+
+.ws-float-node.is-node-1 {
+  top: 150px;
+  left: 14%;
+  border-color: rgba(33, 146, 235, 0.34);
+  animation: homeFloatDriftB 12.4s ease-in-out infinite;
+}
+
+.ws-float-node.is-node-2 {
+  top: 46px;
+  right: 13%;
+  animation: homeFloatDriftA 10.6s ease-in-out infinite;
+}
+
+/* 拟真画框常驻脉冲、呼吸进度条与柔光扫过 */
+.ws-mock-status i {
+  animation: homeRadarPing 2.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.ws-mock-track > div {
+  transform-origin: left center;
+  animation: homeTrackBreathe 5.4s ease-in-out infinite;
+}
+
+.ws-mock-action {
+  position: relative;
+  overflow: hidden;
+}
+
+.ws-mock-action::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 44%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: homeSheenSweep 5.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+:root[data-theme='dark'] .ws-mock-action::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+}
+
+/* 主力卡顶条持续流光 + 就绪绿点呼吸 */
+.ws-bento-card.is-primary::after {
+  background: linear-gradient(90deg, #b1e0f6 0%, #2192eb 35%, #ff7b95 70%, #b1e0f6 100%);
+  background-size: 200% 100%;
+  animation: homePrimaryBarFlow 6s ease-in-out infinite;
+}
+
+.ws-bento-badge.is-ready i {
+  animation: homeRadarPing 3.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* 卡片鼠标跟随晴蓝樱粉柔光追光（Spotlight） */
+.ws-spotlight {
+  position: relative;
+}
+
+.ws-spotlight::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    280px circle at var(--mx, 50%) var(--my, 0%),
+    rgba(177, 224, 246, 0.26),
+    rgba(250, 193, 215, 0.14) 45%,
+    transparent 74%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s ease;
+  z-index: 0;
+}
+
+:root[data-theme='dark'] .ws-spotlight::before {
+  background: radial-gradient(
+    280px circle at var(--mx, 50%) var(--my, 0%),
+    rgba(33, 146, 235, 0.2),
+    rgba(255, 123, 149, 0.12) 45%,
+    transparent 74%
+  );
+}
+
+.ws-spotlight:hover::before {
+  opacity: 1;
+}
+
+.ws-spotlight > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* 创作者名片头像柔和呼吸 + GitHub 图标轻扫光泽 */
+.ws-author-avatar {
+  box-shadow: 0 0 0 4px var(--sk-accent-soft), var(--sk-shadow-xs);
+}
+
+.ws-github-icon-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.ws-github-icon-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 48%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: homeSheenSweep 6.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@media (max-width: 760px) {
+  .ws-hero-ambience {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-home-headline-accent,
+  .ws-kicker-spark,
+  .ws-float-orb,
+  .ws-float-node,
+  .ws-mock-status i,
+  .ws-mock-track > div,
+  .ws-mock-action::after,
+  .ws-bento-card.is-primary::after,
+  .ws-bento-badge.is-ready i,
+  .ws-github-icon-btn::after {
+    animation: none !important;
+  }
+  .ws-motion-orb {
+    display: none !important;
+  }
+}

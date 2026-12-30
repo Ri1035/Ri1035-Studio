@@ -611,3 +611,54 @@
     padding: 16px;
   }
 }
+
+/* v1.5 开发工具左侧栏收起/展开 */
+.tools-workbench {
+  transition: grid-template-columns 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tools-sidebar-search-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 10px 8px;
+  border-bottom: 1px solid var(--ks-border);
+}
+
+.tools-sidebar-search-row .tools-sidebar-search {
+  padding: 0;
+  border-bottom: none;
+}
+
+.tools-workbench.is-sidebar-collapsed {
+  grid-template-columns: 0px minmax(0, 1fr);
+}
+
+.tools-workbench.is-sidebar-collapsed .tools-sidebar {
+  overflow: hidden;
+  border-right: none;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tools-expand-btn {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--sk-border-strong);
+  background: var(--sk-surface);
+  color: var(--sk-text-2);
+}
+
+@media (max-width: 960px) {
+  .tools-workbench.is-sidebar-collapsed {
+    display: flex;
+    flex-direction: column;
+  }
+  .tools-workbench.is-sidebar-collapsed .tools-sidebar {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .tools-expand-btn {
+    display: none;
+  }
+}

@@ -1593,3 +1593,408 @@
     animation: none;
   }
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   v1.5 顶栏滑动胶囊、平滑路由切换、侧栏迷你轨与 Ctrl+K 命令面板
+   ═══════════════════════════════════════════════════════════════ */
+
+.sk-nav {
+  position: relative;
+}
+
+.sk-nav-slider {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  height: calc(100% - 6px);
+  border-radius: var(--sk-r-pill);
+  background: var(--sk-surface);
+  box-shadow: var(--sk-shadow-xs);
+  border: 1px solid var(--sk-border);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.16s ease;
+}
+
+.sk-nav-slider.is-visible {
+  opacity: 1;
+}
+
+.sk-nav-item {
+  position: relative;
+  z-index: 1;
+}
+
+.sk-nav-item.is-active {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* 2px 顶栏下沿路由切换流光条 */
+@keyframes skNavShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.sk-nav-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.sk-nav-progress.is-active {
+  opacity: 1;
+}
+
+.sk-nav-progress::after {
+  content: '';
+  display: block;
+  width: 42%;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--sk-brand-grad);
+  animation: skNavShimmer 0.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* 克制 140ms GPU 路由切换微过渡 */
+@keyframes skRouteFadeIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.sk-route-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: skRouteFadeIn 0.15s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 顶栏 Ctrl+K 速搜按钮 */
+.sk-kbd-mini {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--sk-surface-2);
+  border: 1px solid var(--sk-border);
+  font-family: var(--sk-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--sk-text-3);
+  line-height: 1.3;
+}
+
+@media (max-width: 1120px) {
+  .sk-kbd-mini {
+    display: none;
+  }
+}
+
+/* ── 矢量工作台左侧栏收起（54px 图标迷你轨） ── */
+.sk-studio {
+  transition: grid-template-columns 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sk-rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 4px 6px 10px;
+}
+
+.sk-rail-head .sk-rail-group-title {
+  padding: 0;
+}
+
+.sk-sidebar-toggle {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  color: var(--sk-text-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.sk-sidebar-toggle:hover {
+  background: var(--sk-surface-2);
+  color: var(--sk-text);
+}
+
+.sk-studio.is-rail-collapsed {
+  grid-template-columns: 56px minmax(0, 1fr) 316px;
+}
+
+.sk-studio.is-rail-collapsed .sk-rail {
+  padding: 10px 7px;
+  align-items: center;
+}
+
+.sk-studio.is-rail-collapsed .sk-rail-head {
+  padding: 2px 0 6px;
+  justify-content: center;
+}
+
+.sk-studio.is-rail-collapsed .sk-rail-group-title,
+.sk-studio.is-rail-collapsed .sk-rail-btn-label-wrap,
+.sk-studio.is-rail-collapsed .sk-rail-footer {
+  display: none;
+}
+
+.sk-studio.is-rail-collapsed .sk-rail-btn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  justify-content: center;
+}
+
+@media (max-width: 1220px) {
+  .sk-studio.is-rail-collapsed {
+    grid-template-columns: 54px minmax(0, 1fr) 284px;
+  }
+}
+
+@media (max-width: 960px) {
+  .sk-studio.is-rail-collapsed {
+    grid-template-columns: 1fr;
+  }
+  .sk-sidebar-toggle {
+    display: none;
+  }
+}
+
+/* ── 全局 Ctrl+K 命令面板 ── */
+.sk-cmd-backdrop {
+  align-items: flex-start;
+  padding-top: min(12vh, 92px);
+}
+
+.sk-cmd-dialog {
+  width: min(600px, calc(100vw - 24px));
+  max-height: min(560px, 74vh);
+  border-radius: var(--sk-r-xl);
+  background: var(--sk-surface);
+  border: 1px solid var(--sk-border-strong);
+  box-shadow: var(--sk-shadow-lg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sk-cmd-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--sk-border);
+}
+
+.sk-cmd-search-icon {
+  color: var(--sk-accent);
+  flex: none;
+}
+
+.sk-cmd-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--sk-text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.sk-cmd-input::placeholder {
+  color: var(--sk-text-3);
+}
+
+.sk-cmd-clear {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--sk-text-3);
+  display: grid;
+  place-items: center;
+}
+
+.sk-cmd-clear:hover {
+  background: var(--sk-surface-2);
+  color: var(--sk-text);
+}
+
+.sk-cmd-kbd {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--sk-surface-2);
+  border: 1px solid var(--sk-border);
+  font-family: var(--sk-mono);
+  font-size: 10.5px;
+  color: var(--sk-text-3);
+}
+
+.sk-cmd-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sk-cmd-empty {
+  padding: 36px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--sk-text-3);
+  font-size: 13px;
+}
+
+.sk-cmd-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 11px;
+  border-radius: var(--sk-r-md);
+  text-align: left;
+  border: 1px solid transparent;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.sk-cmd-item.is-active {
+  background: var(--sk-pastel-grad);
+  border-color: var(--sk-border-strong);
+}
+
+.sk-cmd-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--sk-surface-2);
+  color: var(--sk-accent);
+}
+
+.sk-cmd-icon.group-vector,
+.sk-cmd-icon.group-tools {
+  background: var(--sk-pink-soft);
+  color: var(--sk-pink);
+}
+
+.sk-cmd-icon.group-photo,
+.sk-cmd-icon.group-video {
+  background: var(--sk-blue-soft);
+  color: var(--sk-accent);
+}
+
+.sk-cmd-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sk-cmd-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sk-cmd-title-row strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sk-text);
+}
+
+.sk-cmd-group {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--sk-surface-2);
+  border: 1px solid var(--sk-border);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--sk-text-3);
+}
+
+.sk-cmd-text small {
+  font-size: 11.5px;
+  color: var(--sk-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sk-cmd-arrow {
+  color: var(--sk-text-3);
+  opacity: 0;
+  flex: none;
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+
+.sk-cmd-item.is-active .sk-cmd-arrow {
+  opacity: 1;
+  color: var(--sk-accent);
+  transform: translateX(2px);
+}
+
+.sk-cmd-foot {
+  padding: 9px 14px;
+  border-top: 1px solid var(--sk-border);
+  background: var(--sk-chrome);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--sk-text-3);
+}
+
+.sk-cmd-foot kbd {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--sk-surface);
+  border: 1px solid var(--sk-border);
+  font-family: var(--sk-mono);
+  font-size: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-nav-slider,
+  .sk-studio {
+    transition: none;
+  }
+  .sk-route-stage,
+  .sk-nav-progress::after {
+    animation: none;
+  }
+}

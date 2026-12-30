@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import { Link } from 'react-router'
 import {
   ArrowRight,
@@ -156,14 +156,26 @@ export default function HomeWorkspace() {
     return () => io.disconnect()
   }, [])
 
+  const handleSpotlightMove = useCallback((e: ReactPointerEvent<HTMLElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`)
+    e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`)
+  }, [])
+
   return (
     <div className="ws-home" ref={rootRef}>
       <div className="ws-home-inner">
-        {/* ── Hero 营销展示区 ── */}
+        {/* ── Hero 营销展示区（含常驻晴蓝樱粉微尘几何浮标与呼吸极光） ── */}
         <section className="ws-home-hero">
           <div className="ws-home-glow" aria-hidden="true" />
+          <div className="ws-hero-ambience" aria-hidden="true">
+            <span className="ws-float-orb is-orb-1" />
+            <span className="ws-float-orb is-orb-2" />
+            <span className="ws-float-node is-node-1" />
+            <span className="ws-float-node is-node-2" />
+          </div>
           <div className="ws-home-kicker ws-hero-enter" style={{ ['--enter-delay' as string]: '0ms' }}>
-            <Sparkles size={13} />
+            <Sparkles size={13} className="ws-kicker-spark" />
             <span>
               {APP_NAME} {APP_VERSION} · 纯本地创作工作室
             </span>
@@ -251,12 +263,26 @@ export default function HomeWorkspace() {
                     className="ws-mock-dash-frame"
                   />
                   <path
+                    id="skHeroMotionPath"
                     d="M114 152 C146 62, 206 58, 224 114 C242 168, 286 154, 314 78"
                     stroke="url(#skHeroGrad)"
                     strokeWidth="4.5"
                     strokeLinecap="round"
                     className="ws-mock-curve"
                   />
+                  {/* 常驻路径巡航光点（prefers-reduced-motion 下由 CSS 自动隐藏） */}
+                  <g className="ws-motion-orb">
+                    <circle r="7.5" fill="#B1E0F6" fillOpacity="0.45">
+                      <animateMotion dur="5.6s" repeatCount="indefinite" keyPoints="0;1;0" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1">
+                        <mpath href="#skHeroMotionPath" />
+                      </animateMotion>
+                    </circle>
+                    <circle r="3.4" fill="#FF7B95" stroke="#ffffff" strokeWidth="1.4">
+                      <animateMotion dur="5.6s" repeatCount="indefinite" keyPoints="0;1;0" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1">
+                        <mpath href="#skHeroMotionPath" />
+                      </animateMotion>
+                    </circle>
+                  </g>
                   <line x1="114" y1="152" x2="146" y2="62" stroke="#2192EB" strokeOpacity="0.6" strokeWidth="1.2" />
                   <line x1="224" y1="114" x2="286" y2="154" stroke="#FF7B95" strokeOpacity="0.65" strokeWidth="1.2" />
                   <circle cx="146" cy="62" r="4.5" fill="#2192EB" className="ws-mock-handle" />
@@ -362,9 +388,10 @@ export default function HomeWorkspace() {
               return (
                 <article
                   key={ws.id}
-                  className={`ws-bento-card ws-reveal${isPrimary ? ' is-primary' : ''} tone-${ws.tone}`}
+                  className={`ws-bento-card ws-spotlight ws-reveal${isPrimary ? ' is-primary' : ''} tone-${ws.tone}`}
                   data-reveal=""
                   style={{ ['--stagger' as string]: `${idx * 65}ms` }}
+                  onPointerMove={handleSpotlightMove}
                 >
                   <div className="ws-bento-top">
                     <div className="ws-bento-icon">
@@ -413,9 +440,10 @@ export default function HomeWorkspace() {
             {AI_MODELS.map((m, idx) => (
               <div
                 key={m.id}
-                className="ws-model-overview-card ws-reveal"
+                className="ws-model-overview-card ws-spotlight ws-reveal"
                 data-reveal=""
                 style={{ ['--stagger' as string]: `${idx * 75}ms` }}
+                onPointerMove={handleSpotlightMove}
               >
                 <div className="ws-model-overview-head">
                   <strong>{m.name}</strong>
