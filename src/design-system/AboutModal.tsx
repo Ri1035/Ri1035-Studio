@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
-import { ExternalLink, Mail, ShieldCheck, X } from 'lucide-react'
+import { Link } from 'react-router'
+import { Compass, ExternalLink, Mail, ShieldCheck, X } from 'lucide-react'
 import { APP_AUTHOR, APP_EMAIL, APP_NAME, APP_PROFILE, APP_TAGLINE, APP_VERSION } from '../version'
 
 interface Props {
@@ -57,7 +58,10 @@ export function AboutModal({ open, onClose }: Props) {
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+          <Link to="/home" className="sk-btn sk-btn-ghost" onClick={onClose}>
+            <Compass size={14} /> 个人主页
+          </Link>
           <a href={`mailto:${APP_EMAIL}`} className="sk-btn sk-btn-ghost">
             <Mail size={14} /> 联系邮箱
           </a>

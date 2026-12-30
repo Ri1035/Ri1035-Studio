@@ -162,6 +162,17 @@
   background: var(--sk-surface-2);
 }
 
+.sk-tool-pill.is-active {
+  color: var(--sk-text);
+  border-color: var(--sk-accent-ring);
+  background: var(--sk-accent-soft);
+  font-weight: 600;
+}
+
+.sk-tool-pill.is-active svg {
+  color: var(--sk-accent);
+}
+
 .sk-tool-pill.is-icon {
   width: 30px;
   padding: 0;
@@ -302,6 +313,8 @@
 }
 
 .sk-stage-head {
+  position: relative;
+  z-index: 25;
   flex: none;
   display: flex;
   align-items: center;
@@ -1231,6 +1244,140 @@
   background: var(--sk-surface-2);
 }
 
+/* 跨工坊标准流转菜单（HandoffMenu） */
+.sk-handoff-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.sk-handoff-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  min-width: 174px;
+  padding: 5px;
+  border-radius: var(--sk-r-md);
+  background: var(--sk-surface);
+  border: 1px solid var(--sk-border-strong);
+  box-shadow: var(--sk-shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sk-handoff-popover.is-left {
+  right: auto;
+  left: 0;
+}
+
+.sk-handoff-popover.is-up {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.sk-handoff-head {
+  padding: 4px 8px 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--sk-text-3);
+  border-bottom: 1px solid var(--sk-divider);
+  margin-bottom: 2px;
+}
+
+.sk-handoff-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: var(--sk-r-xs);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--sk-text);
+  text-align: left;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.sk-handoff-item:hover {
+  background: var(--sk-accent-soft);
+  color: var(--sk-accent);
+}
+
+/* 工坊级错误边界 */
+.sk-boundary {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  background-color: var(--sk-canvas);
+  background-image: radial-gradient(var(--sk-canvas-dot) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.sk-boundary-card {
+  width: min(480px, 100%);
+  padding: 26px 28px;
+  border-radius: var(--sk-r-xl);
+  background: var(--sk-surface);
+  border: 1px solid var(--sk-border-strong);
+  box-shadow: var(--sk-shadow-md);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.sk-boundary-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--sk-err-soft);
+  color: var(--sk-err);
+  display: grid;
+  place-items: center;
+}
+
+.sk-boundary-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--sk-text);
+}
+
+.sk-boundary-desc {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--sk-text-2);
+  line-height: 1.6;
+}
+
+.sk-boundary-detail {
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 9px 11px;
+  border-radius: var(--sk-r-sm);
+  background: var(--sk-surface-2);
+  border: 1px solid var(--sk-border);
+  font-family: var(--sk-mono);
+  font-size: 11.5px;
+  color: var(--sk-err);
+  text-align: left;
+  overflow: auto;
+  max-height: 110px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.sk-boundary-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
 /* ── 响应式断点（1150px 紧凑桌面 + 移动端自适应） ── */
 @media (max-width: 1220px) {
   .sk-studio {
@@ -1312,5 +1459,11 @@
   .sk-inspector {
     border-left: 0;
     border-top: 1px solid var(--sk-border);
+  }
+}
+
+@media (max-width: 600px) {
+  .sk-brand-title {
+    display: none;
   }
 }

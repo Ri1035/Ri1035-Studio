@@ -1,0 +1,314 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { AlertTriangle, Archive, Download, Loader2, Play, UploadCloud } from 'lucide-react'
+import type { ModeId } from '../../engines/photo/core/types'
+import { saveBlob } from '../../engines/photo/utils/download'
+import { filterFilesForMode } from '../../engines/photo/utils/fileFilter'
+import { zipBlobs } from '../../engines/photo/utils/zip'
+import { useStudioTransfer } from '../../shared/transferStore'
+import { useGlobalFileDrop } from '../../shared/useGlobalFileDrop'
+import { ModeTabs } from './components/ModeTabs'
+import { MODE_META } from './components/modeMeta'
+import { WorkbenchStage } from './components/WorkbenchStage'
+import { Base64Panel } from './components/panels/Base64Panel'
+import { ClipPanel } from './components/panels/ClipPanel'
+import { CompressPanel } from './components/panels/CompressPanel'
+import { ConvertPanel } from './components/panels/ConvertPanel'
+import { DpiPanel } from './components/panels/DpiPanel'
+import { FilterPanel } from './components/panels/FilterPanel'
+import { GifPanel } from './components/panels/GifPanel'
+import { RemoveBgPanel } from './components/panels/RemoveBgPanel'
+import { ResizePanel } from './components/panels/ResizePanel'
+import { SplitPanel } from './components/panels/SplitPanel'
+import { TargetSizePanel } from './components/panels/TargetSizePanel'
+import { WatermarkPanel } from './components/panels/WatermarkPanel'
+import { buildSpec, loadUiSettings, saveUiSettings, type UiSettings } from './components/ui-settings'
+import { useTaskStore } from './store/useTaskStore'
+import './photo.css'
+
+const VALID_MODES: ReadonlySet<ModeId> = new Set([
+  'compress',
+  'target-size',
+  'convert',
+  'resize',
+  'dpi',
+  'split',
+  'gif',
+  'clip',
+  'watermark',
+  'filter',
+  'base64',
+  'remove-bg',
+])
+
+const DEFAULT_MODE: ModeId = 'resize'
+const STANDALONE_MODES = new Set<ModeId>(['base64', 'split'])
+
+function makePasteName(file: File, index: number): File {
+  if (file.name && file.name !== 'image.png' && file.name !== 'blob') return file
+  const ext = file.type.split('/')[1]?.replace('jpeg', 'jpg') || 'png'
+  const now = new Date()
+  const stamp = [now.getHours(), now.getMinutes(), now.getSeconds()]
+    .map((n) => String(n).padStart(2, '0'))
+    .join('')
+  const suffix = index > 0 ? `-${index + 1}` : ''
+  return new File([file], `粘贴图片-${stamp}${suffix}.${ext}`, { type: file.type || 'image/png' })
+}
+
+export default function PhotoWorkspace() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const paramMode = searchParams.get('mode') as ModeId | null
+  const mode: ModeId = paramMode && VALID_MODES.has(paramMode) ? paramMode : DEFAULT_MODE
+  const isStandalone = STANDALONE_MODES.has(mode)
+  const meta = MODE_META[mode]
+
+  const [settings, setSettings] = useState<UiSettings>(loadUiSettings)
+  const [notice, setNotice] = useState('')
+  const [zipPercent, setZipPercent] = useState<number | null>(null)
+  const [lastRunSpecKey, setLastRunSpecKey] = useState('')
+
+  const {
+    tasks,
+    selectedId,
+    running,
+    addFiles,
+    selectTask,
+    removeTask,
+    clearAll,
+    startAll,
+    startPending,
+  } = useTaskStore()
+  const consumeTransfer = useStudioTransfer((s) => s.consume)
+
+  const selectedTask = tasks.find((t) => t.id === selectedId) ?? tasks[0] ?? null
+  const firstPreviewTask = selectedTask?.previewUrl
+    ? selectedTask
+    : (tasks.find((t) => t.previewUrl) ?? null)
+  const firstPreviewUrl = firstPreviewTask?.previewUrl ?? null
+  const selectedAspect =
+    selectedTask?.origWidth && selectedTask?.origHeight
+      ? selectedTask.origWidth / selectedTask.origHeight
+      : null
+
+  const currentSpec = buildSpec(mode, settings)
+  const currentSpecKey = JSON.stringify(currentSpec)
+  const doneTasks = tasks.filter((t) => t.status === 'done' && t.result)
+  const specDirty = doneTasks.length > 0 && lastRunSpecKey !== '' && lastRunSpecKey !== currentSpecKey
+
+  const handleFiles = useCallback(
+    (files: File[]) => {
+      const added = addFiles(files)
+      if (added < files.length) setNotice('一次最多处理 100 张，超出部分已忽略')
+      else if (added > 0) setNotice('')
+      if (added > 0 && settings.autoProcess && !isStandalone) {
+        const spec = buildSpec(mode, settings)
+        setLastRunSpecKey(JSON.stringify(spec))
+        void startPending(spec)
+      }
+    },
+    [addFiles, isStandalone, mode, setLastRunSpecKey, setNotice, settings, startPending],
+  )
+
+  useEffect(() => {
+    const incoming = consumeTransfer('photo')
+    if (incoming?.files.length) addFiles(incoming.files)
+  }, [consumeTransfer, addFiles])
+
+  const handleDropFiles = useCallback(
+    (files: FileList) => {
+      const { accepted, rejectedMessage } = filterFilesForMode(mode, files)
+      if (rejectedMessage) setNotice(rejectedMessage)
+      if (accepted.length > 0) handleFiles(accepted)
+    },
+    [handleFiles, mode, setNotice],
+  )
+
+  const { dragging: globalDragging, dismiss: dismissDrop } = useGlobalFileDrop({
+    enabled: !isStandalone,
+    onDropFiles: handleDropFiles,
+  })
+
+  useEffect(() => {
+    if (isStandalone) return
+    const onPaste = (e: ClipboardEvent) => {
+      const files = Array.from(e.clipboardData?.files ?? []).filter((f) =>
+        f.type.startsWith('image/'),
+      )
+      if (files.length === 0) return
+      e.preventDefault()
+      const named = files.map((f, idx) => makePasteName(f, idx))
+      const { accepted, rejectedMessage } = filterFilesForMode(mode, named)
+      if (rejectedMessage) setNotice(rejectedMessage)
+      if (accepted.length > 0) handleFiles(accepted)
+    }
+
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [handleFiles, isStandalone, mode])
+
+  const handleModeChange = (next: ModeId) => {
+    setNotice('')
+    setSearchParams(next === DEFAULT_MODE ? {} : { mode: next }, { replace: true })
+  }
+
+  const patch = (p: Partial<UiSettings>) =>
+    setSettings((s) => {
+      const next = { ...s, ...p }
+      saveUiSettings(next)
+      return next
+    })
+
+  const handleStart = () => {
+    setNotice('')
+    setLastRunSpecKey(currentSpecKey)
+    void startAll(currentSpec)
+  }
+
+  const handleExport = async () => {
+    if (doneTasks.length === 0) return
+    if (doneTasks.length === 1) {
+      const r = doneTasks[0].result!
+      saveBlob(r.blob, r.outName)
+      return
+    }
+    setZipPercent(0)
+    try {
+      const blob = await zipBlobs(
+        doneTasks.map((t) => ({ name: t.result!.outName, blob: t.result!.blob })),
+        (p) => setZipPercent(Math.round(p)),
+      )
+      saveBlob(blob, 'Ri1035-Studio-打包.zip')
+    } finally {
+      setZipPercent(null)
+    }
+  }
+
+  const primaryLabel = running
+    ? `处理中 (${doneTasks.length}/${tasks.length})…`
+    : tasks.length === 0
+      ? '请先导入图片'
+      : specDirty
+        ? `重新处理${tasks.length > 1 ? `（${tasks.length} 张）` : ''}`
+        : `开始处理${tasks.length > 1 ? `（${tasks.length} 张）` : ''}`
+
+  return (
+    <div className="ws-photo photo-scope">
+      <div className={`photo-workbench${isStandalone ? ' is-standalone' : ''}`}>
+        <ModeTabs mode={mode} onChange={handleModeChange} />
+
+        {isStandalone ? (
+          <main className="photo-standalone-main">
+            <div className="standalone-header">
+              <h1 className="standalone-title">{meta.label}</h1>
+              <p className="standalone-desc">{meta.desc}</p>
+            </div>
+            <div className="standalone-body">
+              {mode === 'base64' && <Base64Panel />}
+              {mode === 'split' && (
+                <SplitPanel fallbackSrc={firstPreviewUrl} fallbackName={firstPreviewTask?.name} />
+              )}
+            </div>
+          </main>
+        ) : (
+          <>
+            <WorkbenchStage
+              mode={mode}
+              settings={settings}
+              spec={currentSpec}
+              specDirty={specDirty}
+              tasks={tasks}
+              selectedId={selectedTask?.id ?? null}
+              running={running}
+              notice={notice}
+              onChangeSettings={patch}
+              onFiles={handleFiles}
+              onReject={setNotice}
+              onSelect={selectTask}
+              onRemove={removeTask}
+              onClear={clearAll}
+            />
+
+            <aside className="photo-inspector" aria-label="参数设置">
+              <div className="inspector-header">
+                <div className="inspector-title-row">
+                  <h2 className="inspector-title">{meta.label}</h2>
+                  <span className="inspector-group-pill">{meta.group}</span>
+                </div>
+                <p className="inspector-desc">{meta.desc}</p>
+              </div>
+
+              <div className="inspector-body">
+                {mode === 'compress' && <CompressPanel settings={settings} onChange={patch} />}
+                {mode === 'target-size' && <TargetSizePanel settings={settings} onChange={patch} />}
+                {mode === 'convert' && <ConvertPanel settings={settings} onChange={patch} />}
+                {mode === 'resize' && <ResizePanel settings={settings} onChange={patch} />}
+                {mode === 'dpi' && <DpiPanel settings={settings} onChange={patch} />}
+                {mode === 'gif' && <GifPanel settings={settings} onChange={patch} />}
+                {mode === 'clip' && (
+                  <ClipPanel settings={settings} onChange={patch} imgAspect={selectedAspect} />
+                )}
+                {mode === 'watermark' && <WatermarkPanel settings={settings} onChange={patch} />}
+                {mode === 'filter' && <FilterPanel settings={settings} onChange={patch} />}
+                {mode === 'remove-bg' && <RemoveBgPanel settings={settings} onChange={patch} />}
+              </div>
+
+              <div className="inspector-footer">
+                {specDirty && !running && (
+                  <div className="inspector-dirty-banner">
+                    <AlertTriangle size={13} />
+                    <span>参数已变更，点击下方重新处理生效</span>
+                  </div>
+                )}
+
+                <label className="auto-run-row">
+                  <input
+                    type="checkbox"
+                    checked={settings.autoProcess}
+                    onChange={(e) => patch({ autoProcess: e.target.checked })}
+                  />
+                  <span>拖入图片后自动开始处理</span>
+                </label>
+
+                <button
+                  type="button"
+                  className="glossy-btn full-width"
+                  disabled={running || tasks.length === 0}
+                  onClick={handleStart}
+                >
+                  {running ? <Loader2 size={15} className="spin" /> : <Play size={15} />}
+                  {primaryLabel}
+                </button>
+
+                {doneTasks.length > 0 && (
+                  <button
+                    type="button"
+                    className="glossy-btn secondary full-width"
+                    disabled={zipPercent !== null}
+                    onClick={() => void handleExport()}
+                  >
+                    {doneTasks.length === 1 ? <Download size={15} /> : <Archive size={15} />}
+                    {zipPercent !== null
+                      ? `正在打包 ZIP (${zipPercent}%)…`
+                      : doneTasks.length === 1
+                        ? '下载图片'
+                        : `打包下载 ZIP（${doneTasks.length} 张）`}
+                  </button>
+                )}
+              </div>
+            </aside>
+          </>
+        )}
+      </div>
+
+      {globalDragging && !isStandalone && (
+        <div className="photo-drop-overlay" onClick={dismissDrop} aria-hidden="true">
+          <div className="photo-drop-overlay-card">
+            <UploadCloud size={34} />
+            <strong>松手即可导入到「{meta.label}」</strong>
+            <span>单批支持最多 100 张 · 纯本地处理绝不上传</span>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

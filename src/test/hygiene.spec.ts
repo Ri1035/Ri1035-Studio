@@ -2,6 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { getHandoffTargets, HANDOFF_TARGETS } from '../shared/handoffRegistry'
+import { useStudioTransfer } from '../shared/transferStore'
 import { APP_VERSION } from '../version'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -20,7 +22,7 @@ function walkFiles(dir: string, exts: Set<string>): string[] {
   return out
 }
 
-describe('版本规范、零水印与内核完整性守卫', () => {
+describe('版本规范、零水印、架构隔离与内核完整性守卫', () => {
   it('版本号严格遵循两段式 vX.Y（逢 10 进 1，禁止三段式）', () => {
     expect(APP_VERSION).toMatch(/^v\d+\.\d$/)
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
@@ -68,6 +70,13 @@ describe('版本规范、零水印与内核完整性守卫', () => {
     expect(hits).toEqual([])
   })
 
+  it('已彻底移除 @imgly/background-removal 重复依赖并保有同源 ORT 多核资产', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+    expect(pkg.dependencies?.['@imgly/background-removal']).toBeUndefined()
+    expect(fs.existsSync(path.join(root, 'public/ort/ort-wasm-simd-threaded.mjs'))).toBe(true)
+    expect(fs.existsSync(path.join(root, 'public/ort/ort-wasm-simd-threaded.wasm'))).toBe(true)
+  })
+
   it('KOKA-SVG 核心纯算力引擎与全部 vendor WASM 完整存在', () => {
     const coreFiles = [
       'precision-engine.js',
@@ -76,6 +85,7 @@ describe('版本规范、零水印与内核完整性守卫', () => {
       'matte.js',
       'merge-paths.js',
       'preprocess.js',
+      'denoise.js',
       'svg-enhance.js',
       'svg-compat.js',
       'refine.js',
@@ -96,5 +106,55 @@ describe('版本规范、零水印与内核完整性守卫', () => {
     for (const f of vendorFiles) {
       expect(fs.existsSync(path.join(root, 'public/vendor', f))).toBe(true)
     }
+  })
+
+  it('架构隔离门禁：各工坊 src/workspaces/<A> 严禁直接导入其他工坊 src/workspaces/<B>', () => {
+    const wsRoot = path.join(root, 'src/workspaces')
+    const wsDirs = fs
+      .readdirSync(wsRoot, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name)
+
+    const violations: string[] = []
+    const importRe = /(?:from\s+['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\))/g
+
+    for (const wsName of wsDirs) {
+      const myDir = path.join(wsRoot, wsName)
+      for (const fp of walkFiles(myDir, new Set(['.ts', '.tsx', '.js', '.jsx']))) {
+        const content = fs.readFileSync(fp, 'utf8')
+        for (const m of content.matchAll(importRe)) {
+          const spec = m[1] || m[2]
+          if (!spec || !spec.startsWith('.')) continue
+          const resolved = path.resolve(path.dirname(fp), spec)
+          const relToWs = path.relative(wsRoot, resolved)
+          if (relToWs.startsWith('..') || path.isAbsolute(relToWs)) continue
+          const targetWs = relToWs.split(path.sep)[0]
+          if (targetWs && targetWs !== wsName && wsDirs.includes(targetWs)) {
+            violations.push(`${path.relative(root, fp)} -> ${spec} (跨工坊直连 ${wsName} -> ${targetWs})`)
+          }
+        }
+      }
+    }
+    expect(violations).toEqual([])
+  })
+
+  it('跨工坊内存零拷贝流转注册表与传输总线工作正常', () => {
+    const ids = HANDOFF_TARGETS.map((t) => t.target)
+    expect(new Set(ids).size).toBe(ids.length)
+
+    const rasterFromPhoto = getHandoffTargets({ kind: 'raster', exclude: 'photo' })
+    expect(rasterFromPhoto.some((t) => t.target === 'photo')).toBe(false)
+    expect(rasterFromPhoto.some((t) => t.target === 'eraser')).toBe(true)
+    expect(rasterFromPhoto.some((t) => t.target === 'collage')).toBe(true)
+    expect(rasterFromPhoto.some((t) => t.target === 'vector-r2v')).toBe(true)
+    expect(rasterFromPhoto.some((t) => t.target === 'vector-icon')).toBe(true)
+
+    const f1 = new File([new Uint8Array([1, 2, 3])], 'sample-1.png', { type: 'image/png' })
+    const f2 = new File([new Uint8Array([4, 5, 6])], 'sample-2.png', { type: 'image/png' })
+    useStudioTransfer.getState().sendFiles('collage', [f1, f2], '测试来源')
+    const hit = useStudioTransfer.getState().consume('collage')
+    expect(hit?.files).toHaveLength(2)
+    expect(hit?.sourceLabel).toBe('测试来源')
+    expect(useStudioTransfer.getState().consume('collage')).toBeNull()
   })
 })

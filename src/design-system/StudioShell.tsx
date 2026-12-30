@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import {
+  Compass,
   Cpu,
   Eraser,
   Film,
@@ -19,10 +20,10 @@ import { APP_NAME, APP_VERSION } from '../version'
 import { AboutModal } from './AboutModal'
 import { AiModelCenterModal } from './AiModelCenterModal'
 
-type StudioId = 'vector' | 'photo' | 'eraser' | 'collage' | 'video' | 'tools'
+type StudioId = 'vector' | 'photo' | 'eraser' | 'collage' | 'video' | 'tools' | 'home'
 
 interface NavItem {
-  id: StudioId
+  id: Exclude<StudioId, 'home'>
   to: string
   label: string
   icon: typeof PenTool
@@ -31,14 +32,15 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { id: 'vector', to: '/', label: '矢量与图标', icon: PenTool },
-  { id: 'photo', to: '/photo', label: '图片工坊', icon: ImageIcon, milestone: 'M2' },
-  { id: 'eraser', to: '/eraser', label: '框选消除', icon: Eraser, milestone: 'M2' },
-  { id: 'collage', to: '/collage', label: '拼图工坊', icon: LayoutGrid, milestone: 'M2' },
+  { id: 'photo', to: '/photo', label: '图片工坊', icon: ImageIcon },
+  { id: 'eraser', to: '/eraser', label: '框选消除', icon: Eraser },
+  { id: 'collage', to: '/collage', label: '拼图工坊', icon: LayoutGrid },
   { id: 'video', to: '/video', label: '音视频', icon: Film, milestone: 'M3' },
   { id: 'tools', to: '/tools', label: '开发工具', icon: Wrench, milestone: 'M3' },
 ]
 
 function resolveStudioId(pathname: string): StudioId {
+  if (pathname.startsWith('/home')) return 'home'
   if (pathname.startsWith('/photo')) return 'photo'
   if (pathname.startsWith('/eraser')) return 'eraser'
   if (pathname.startsWith('/collage')) return 'collage'
@@ -65,14 +67,14 @@ export function StudioShell({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    let active = true
+    let mounted = true
     void inspectAllAiModels()
       .then((list) => {
-        if (active) setCachedModelCount(list.filter((m) => m.cached).length)
+        if (mounted) setCachedModelCount(list.filter((m) => m.cached).length)
       })
       .catch(() => {})
     return () => {
-      active = false
+      mounted = false
     }
   }, [])
 
@@ -119,6 +121,16 @@ export function StudioShell({ children }: { children: ReactNode }) {
           </nav>
 
           <div className="sk-topbar-actions">
+            <Link
+              to="/home"
+              className={`sk-tool-pill${active === 'home' ? ' is-active' : ''}`}
+              title="个人主页与工作台总览（点击切换）"
+              aria-current={active === 'home' ? 'page' : undefined}
+            >
+              <Compass size={13} />
+              <span className="sk-tool-pill-label">主页</span>
+            </Link>
+
             <button
               type="button"
               className="sk-tool-pill"

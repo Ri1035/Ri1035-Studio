@@ -18,6 +18,18 @@ export default defineConfig({
   preview: {
     headers: ISOLATION_HEADERS,
   },
+  optimizeDeps: {
+    exclude: [
+      '@jsquash/jpeg',
+      '@jsquash/png',
+      '@jsquash/webp',
+      '@jsquash/avif',
+      '@jsquash/oxipng',
+      '@jsquash/resize',
+      'gifsicle-wasm-browser',
+      'onnxruntime-web',
+    ],
+  },
   worker: { format: 'es' },
   build: {
     target: 'es2022',
@@ -46,5 +58,6 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/test/**/*.spec.ts'],
+    setupFiles: ['src/test/setup.ts'],
   },
 })

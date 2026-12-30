@@ -1,5 +1,5 @@
 export const APP_NAME = 'Ri1035-Studio'
-export const APP_VERSION = 'v1.0'
+export const APP_VERSION = 'v1.1'
 export const APP_AUTHOR = 'Ri1035'
 export const APP_EMAIL = 'koka2996978242@outlook.com'
 export const APP_PROFILE = 'https://github.com/Ri1035'

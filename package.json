@@ -1,7 +1,7 @@
 {
   "name": "ri1035-studio",
   "private": true,
-  "appVersion": "v1.0",
+  "appVersion": "v1.1",
   "type": "module",
   "description": "Ri1035-Studio 纯本地全能矢量、图像、音视频与开发者工作台",
   "scripts": {
@@ -14,7 +14,20 @@
     "gen:icons": "node scripts/gen-favicon.mjs"
   },
   "dependencies": {
+    "@jsquash/avif": "^2.1.1",
+    "@jsquash/jpeg": "^1.6.0",
+    "@jsquash/oxipng": "^2.3.0",
+    "@jsquash/png": "^3.1.1",
+    "@jsquash/resize": "^2.1.1",
+    "@jsquash/webp": "^1.5.0",
+    "comlink": "^4.4.2",
+    "exifr": "^7.1.3",
+    "gifsicle-wasm-browser": "^1.5.19",
+    "heic-to": "^1.5.2",
+    "jszip": "^3.10.2",
     "lucide-react": "^0.469.0",
+    "onnxruntime-web": "1.21.0",
+    "piexifjs": "^1.0.6",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router": "^7.18.7",
@@ -23,6 +36,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^24.13.3",
+    "@types/piexifjs": "^1.0.0",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",

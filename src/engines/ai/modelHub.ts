@@ -65,7 +65,7 @@ export const AI_MODELS: readonly AiModelDescriptor[] = [
     bytesEstimate: 208_000_000,
     license: 'Apache-2.0',
     backendHint: '多核 WASM SIMD（隔离 Worker）',
-    scope: '框选消除（M2 接入，默认 PatchMatch 零下载）',
+    scope: '框选消除（默认 PatchMatch 零下载）',
     cacheName: 'koka-eraser-model-v1',
     cacheUrl: '/__model__/lama_fp32.onnx',
     downloadUrl: `${AI_R2_ERASER_ROOT}lama_fp32.onnx`,
