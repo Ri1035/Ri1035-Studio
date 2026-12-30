@@ -2,7 +2,9 @@ import { type ComponentType, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import { AlertCircle, History, PanelLeftClose, PanelLeftOpen, Search, Star, X } from 'lucide-react'
 import { CATEGORY_LABELS, TOOLS, TOTAL_TOOLS, getToolById, type ToolCategory, type ToolMeta } from '../../../engines/video/data/tools'
+import { SubpageTransitionStage } from '../../../design-system/PageTransitionLoader'
 import { useSidebarStore } from '../../../shared/sidebarStore'
+import { ActiveVideoToolContext } from './ActiveToolContext'
 import { useFavorites } from '../hooks/useFavorites'
 import HistoryPanel from './HistoryPanel'
 import ErrorLogPanel from './ErrorLogPanel'
@@ -264,15 +266,19 @@ export function VideoWorkbench() {
                 </button>
               </header>
               <div className="video-main-scroll">
-                {activeTool.pageType === 'generic' ? (
-                  <GenericToolPage key={activeTool.id} forcedId={activeTool.id} />
-                ) : SpecialComponent ? (
-                  <SpecialComponent key={activeTool.id} />
-                ) : (
-                  <div className="video-not-found">
-                    <p>该工具正在准备中</p>
-                  </div>
-                )}
+                <ActiveVideoToolContext.Provider value={activeTool}>
+                  <SubpageTransitionStage transitionKey={activeTool.id}>
+                    {activeTool.pageType === 'generic' ? (
+                      <GenericToolPage key={activeTool.id} forcedId={activeTool.id} />
+                    ) : SpecialComponent ? (
+                      <SpecialComponent key={activeTool.id} />
+                    ) : (
+                      <div className="video-not-found">
+                        <p>该工具正在准备中</p>
+                      </div>
+                    )}
+                  </SubpageTransitionStage>
+                </ActiveVideoToolContext.Provider>
               </div>
             </>
           ) : (

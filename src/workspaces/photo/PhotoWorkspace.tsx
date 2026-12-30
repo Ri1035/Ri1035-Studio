@@ -288,7 +288,7 @@ export default function PhotoWorkspace({ renderEmbeddedMode }: PhotoWorkspacePro
                 </button>
               </div>
             )}
-            <div className="photo-embedded-stage">
+            <div key={mode} className="photo-embedded-stage sk-panel-enter">
               {renderEmbeddedMode?.(mode as 'eraser' | 'collage')}
             </div>
           </div>
@@ -335,7 +335,7 @@ export default function PhotoWorkspace({ renderEmbeddedMode }: PhotoWorkspacePro
                 <p className="inspector-desc">{meta.desc}</p>
               </div>
 
-              <div className="inspector-body">
+              <div key={batchMode} className="inspector-body sk-panel-enter">
                 {batchMode === 'compress' && <CompressPanel settings={settings} onChange={patch} />}
                 {batchMode === 'target-size' && <TargetSizePanel settings={settings} onChange={patch} />}
                 {batchMode === 'convert' && <ConvertPanel settings={settings} onChange={patch} />}

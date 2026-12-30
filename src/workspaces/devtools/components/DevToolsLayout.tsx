@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { PanelLeftClose, PanelLeftOpen, Search, X } from 'lucide-react'
+import { PageTransitionLoader, SubpageTransitionStage } from '../../../design-system/PageTransitionLoader'
 import { useSidebarStore } from '../../../shared/sidebarStore'
 import { DEV_TOOLS, TOOL_CATEGORIES, getDevToolById } from '../routes'
 import { DevToolIcon } from './DevToolIcon'
@@ -149,20 +150,21 @@ export function DevToolsWorkbench({ activeId }: { activeId?: string }) {
               </header>
 
               <div className="tools-main-scroll">
-                <section className="card tools-detail-card">
-                  <Suspense
-                    fallback={
-                      <div
-                        className="py-16 text-center text-sm"
-                        style={{ color: 'var(--ks-text-tertiary)' }}
-                      >
-                        正在加载工具组件…
-                      </div>
-                    }
-                  >
-                    <Component key={tool.id} />
-                  </Suspense>
-                </section>
+                <SubpageTransitionStage transitionKey={tool.id}>
+                  <section className="card tools-detail-card">
+                    <Suspense
+                      fallback={
+                        <PageTransitionLoader
+                          compact
+                          label={`正在加载「${tool.name}」`}
+                          hint={tool.desc}
+                        />
+                      }
+                    >
+                      <Component key={tool.id} />
+                    </Suspense>
+                  </section>
+                </SubpageTransitionStage>
               </div>
             </>
           ) : (

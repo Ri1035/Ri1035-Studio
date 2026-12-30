@@ -14,13 +14,26 @@ const SAMPLE_JSON = JSON.stringify(
   2,
 )
 
+function sortKeysDeep(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sortKeysDeep)
+  if (value && typeof value === 'object') {
+    const sorted: Record<string, unknown> = {}
+    for (const k of Object.keys(value as Record<string, unknown>).sort()) {
+      sorted[k] = sortKeysDeep((value as Record<string, unknown>)[k])
+    }
+    return sorted
+  }
+  return value
+}
+
 /** 解析 JSON 并给出可读的错误定位 */
-function parseJson(input: string): Output {
+function parseJson(input: string, sortKeys = false): Output {
   const trimmed = input.trim()
   if (!trimmed) return { text: '' }
   try {
     const parsed = JSON.parse(trimmed)
-    return { text: JSON.stringify(parsed, null, 2) }
+    const normalized = sortKeys ? sortKeysDeep(parsed) : parsed
+    return { text: JSON.stringify(normalized, null, 2) }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     const match = /position (\d+)/.exec(message)
@@ -47,7 +60,8 @@ export default function JsonParser() {
     }
   }, [output.text])
 
-  const handleFormat = () => setOutput(parseJson(input))
+  const handleFormat = () => setOutput(parseJson(input, false))
+  const handleSortFormat = () => setOutput(parseJson(input, true))
   const handleMinify = () => {
     const trimmed = input.trim()
     if (!trimmed) {
@@ -60,10 +74,38 @@ export default function JsonParser() {
       setOutput({ text: '', error: err instanceof Error ? err.message : String(err) })
     }
   }
+  const handleEscape = () => {
+    if (!input) {
+      setOutput({ text: '' })
+      return
+    }
+    setOutput({ text: JSON.stringify(input) })
+  }
+  const handleUnescape = () => {
+    const trimmed = input.trim()
+    if (!trimmed) {
+      setOutput({ text: '' })
+      return
+    }
+    try {
+      const unescaped = JSON.parse(trimmed)
+      if (typeof unescaped === 'string') {
+        try {
+          setOutput({ text: JSON.stringify(JSON.parse(unescaped), null, 2) })
+        } catch {
+          setOutput({ text: unescaped })
+        }
+      } else {
+        setOutput({ text: JSON.stringify(unescaped, null, 2) })
+      }
+    } catch (err) {
+      setOutput({ text: '', error: `反转义失败：${err instanceof Error ? err.message : String(err)}` })
+    }
+  }
 
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={handleFormat}
@@ -74,9 +116,30 @@ export default function JsonParser() {
         <button
           type="button"
           onClick={handleMinify}
-          className="rounded-xl border border-[var(--sk-border-strong)] bg-[var(--sk-surface)] px-4 py-2 text-sm font-bold transition-colors hover:bg-[#177FD1]/5"
+          className="rounded-xl border border-[var(--sk-border-strong)] bg-[var(--sk-surface)] px-3.5 py-2 text-sm font-bold transition-colors hover:bg-[#177FD1]/5"
         >
           压缩
+        </button>
+        <button
+          type="button"
+          onClick={handleSortFormat}
+          className="rounded-xl border border-[var(--sk-border-strong)] bg-[var(--sk-surface)] px-3.5 py-2 text-sm font-bold transition-colors hover:bg-[#177FD1]/5"
+        >
+          键名排序
+        </button>
+        <button
+          type="button"
+          onClick={handleEscape}
+          className="rounded-xl border border-[var(--sk-border-strong)] bg-[var(--sk-surface)] px-3.5 py-2 text-sm font-bold transition-colors hover:bg-[#177FD1]/5"
+        >
+          转义
+        </button>
+        <button
+          type="button"
+          onClick={handleUnescape}
+          className="rounded-xl border border-[var(--sk-border-strong)] bg-[var(--sk-surface)] px-3.5 py-2 text-sm font-bold transition-colors hover:bg-[#177FD1]/5"
+        >
+          反转义
         </button>
         <button
           type="button"
@@ -136,7 +199,7 @@ export default function JsonParser() {
               id="json-output"
               className="min-h-[clamp(300px,52vh,620px)] max-h-[70vh] flex-1 overflow-auto rounded-xl border border-[var(--sk-border-strong)] bg-black p-3.5 font-mono text-xs leading-relaxed text-white"
             >
-              {output.text || '格式化或压缩后的结果将显示在这里'}
+              {output.text || '格式化、压缩、键名排序或转反转义结果将显示在这里'}
             </pre>
           )}
         </div>

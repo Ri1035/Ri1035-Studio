@@ -53,6 +53,9 @@ function relativeTime(value: unknown, nowMs: number): string {
   return diff >= 0 ? `${n} ${unit}后` : `${n} ${unit}前`
 }
 
+const SAMPLE_JWT =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJSaTEwMzUiLCJyb2xlIjoiY3JlYXRvciIsImlhdCI6MTczNTUyMDAwMCwiZXhwIjoxODkzNDQwMDAwfQ.demo_signature_only_local_decode'
+
 export default function JwtTool() {
   const [token, setToken] = useState('')
   const [nowMs, setNowMs] = useState(() => Date.now())
@@ -76,9 +79,32 @@ export default function JwtTool() {
   return (
     <div className="grid flex-1 gap-5 lg:grid-cols-2">
       <div className="flex flex-col">
-        <label className="mb-2 block text-sm font-bold" htmlFor="jwt-input">
-          输入 JWT（本地解码，不上传）
-        </label>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <label className="text-sm font-bold" htmlFor="jwt-input">
+            输入 JWT（本地解码，不上传）
+          </label>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setNowMs(Date.now())
+                setToken(SAMPLE_JWT)
+              }}
+              className="rounded-xl border border-[var(--sk-border-strong)] bg-[var(--sk-surface)] px-3 py-1 text-xs font-bold transition-colors hover:bg-[#177FD1]/5"
+            >
+              载入示例
+            </button>
+            {token && (
+              <button
+                type="button"
+                onClick={() => setToken('')}
+                className="rounded-xl border border-[var(--sk-border-strong)] bg-[var(--sk-surface)] px-3 py-1 text-xs font-bold text-[var(--sk-text-2)] transition-colors hover:bg-[#177FD1]/5"
+              >
+                清空
+              </button>
+            )}
+          </div>
+        </div>
         <textarea
           id="jwt-input"
           value={token}

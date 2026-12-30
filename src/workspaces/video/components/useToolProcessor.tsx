@@ -2,9 +2,12 @@ import { useState, useRef } from 'react'
 import { CheckCircle2, Download } from 'lucide-react'
 import ProgressBar from './ProgressBar'
 import { ImageHandoffButtons } from './ImageHandoffButtons'
+import { useActiveVideoTool } from './ActiveToolContext'
+import { MediaResultPreview } from './MediaResultPreview'
 import { cancelCurrentFFmpeg, isCancelledError, runFFmpegTask } from '../../../engines/video/lib/ffmpegEngine'
 import { transcodeWithFallback, type NativeContainer } from '../../../engines/video/lib/webcodecs'
-import { downloadBlob, replaceExtension, formatFileSize } from '../../../engines/video/lib/utils'
+import { downloadBlob } from '../../../engines/video/lib/utils'
+import { buildSafeOutputFileName } from '../../../engines/video/lib/outputName'
 import { useI18n } from '../i18n'
 import { addHistory, updateHistory } from '../../../engines/video/lib/history'
 import { addErrorLog } from '../../../engines/video/lib/errorLog'
@@ -12,6 +15,8 @@ import { addErrorLog } from '../../../engines/video/lib/errorLog'
 interface ResultState {
   blob: Blob
   name: string
+  inputSize?: number
+  durationMs?: number
 }
 
 interface UseToolProcessorOptions {
@@ -26,6 +31,7 @@ interface UseToolProcessorOptions {
 
 export function useToolProcessor() {
   const { t } = useI18n()
+  const activeTool = useActiveVideoTool()
   const [processing, setProcessing] = useState(false)
   const [engineLoading, setEngineLoading] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -62,11 +68,13 @@ export function useToolProcessor() {
 
     const firstFile = opts.inputFiles[0]?.file
     const inputFileName = firstFile instanceof File ? firstFile.name : 'input'
-    const inputFileSize = firstFile instanceof File ? firstFile.size : 0
+    const inputFileSize = opts.inputFiles.reduce((sum, item) => sum + item.file.size, 0)
+    const resolvedToolId = opts.toolId || activeTool?.id || 'unknown'
+    const resolvedToolName = opts.toolName || activeTool?.name || '媒体处理'
 
     const record = addHistory({
-      toolId: opts.toolId || 'unknown',
-      toolName: opts.toolName || '媒体处理',
+      toolId: resolvedToolId,
+      toolName: resolvedToolName,
       inputFileName,
       inputFileSize,
       outputExt: opts.outputExt,
@@ -107,16 +115,16 @@ export function useToolProcessor() {
             })
           : await ffmpegRun()
 
-      const firstName = opts.inputFiles[0]?.name || 'output'
-      const resultName = replaceExtension(firstName.replace(/^input_\d+/, ''), opts.outputExt)
-      const r = { blob, name: resultName }
+      const durationMs = Date.now() - startTimeRef.current
+      const resultName = buildSafeOutputFileName(firstFile, opts.inputFiles[0]?.name, opts.outputExt)
+      const r: ResultState = { blob, name: resultName, inputSize: inputFileSize, durationMs }
       setResult(r)
 
       updateHistory(record.id, {
         status: 'success',
         outputFileName: resultName,
         outputFileSize: blob.size,
-        duration: Date.now() - startTimeRef.current,
+        duration: durationMs,
       })
 
       opts.onSuccess?.(r)
@@ -143,7 +151,7 @@ export function useToolProcessor() {
         type: 'ffmpeg',
         message: errMsg,
         stack: e instanceof Error ? e.stack : undefined,
-        toolId: opts.toolId,
+        toolId: resolvedToolId,
       })
     } finally {
       setProcessing(false)
@@ -160,32 +168,29 @@ export function useToolProcessor() {
   const ResultView = ({ onReset }: { onReset?: () => void }) => {
     if (!result) return null
     return (
-      <div className="text-center py-6 animate-slide-up">
-        <div
-          style={{
-            width: 52,
-            height: 52,
-            borderRadius: '50%',
-            background: 'var(--ks-success-soft)',
-            color: 'var(--ks-success)',
-            margin: '0 auto 14px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <CheckCircle2 size={28} />
+      <div className="video-result-panel animate-slide-up">
+        <div className="video-result-head">
+          <div className="video-result-check">
+            <CheckCircle2 size={24} />
+          </div>
+          <div>
+            <h3 className="text-base font-bold" style={{ color: 'var(--ks-text)', margin: 0 }}>
+              {t('done')}
+            </h3>
+            <p className="text-xs" style={{ color: 'var(--ks-text-secondary)', margin: '2px 0 0' }}>
+              {result.name}
+            </p>
+          </div>
         </div>
-        <h3 className="text-lg font-bold mb-1" style={{ color: 'var(--ks-text)' }}>
-          {t('done')}
-        </h3>
-        <p className="text-sm mb-1" style={{ color: 'var(--ks-text-secondary)' }}>
-          {result.name}
-        </p>
-        <p className="text-xs mb-6" style={{ color: 'var(--ks-text-tertiary)' }}>
-          {formatFileSize(result.blob.size)}
-        </p>
-        <div className="flex gap-3 justify-center">
+
+        <MediaResultPreview
+          blob={result.blob}
+          name={result.name}
+          inputSize={result.inputSize}
+          durationMs={result.durationMs}
+        />
+
+        <div className="mt-5 flex flex-wrap gap-3 justify-center">
           <button type="button" onClick={() => downloadBlob(result.blob, result.name)} className="btn-primary">
             <Download size={15} /> {t('download')}
           </button>
@@ -197,7 +202,7 @@ export function useToolProcessor() {
             }}
             className="btn-secondary"
           >
-            {t('reset')}
+            处理新文件
           </button>
         </div>
         <ImageHandoffButtons blob={result.blob} name={result.name} />

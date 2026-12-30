@@ -1,5 +1,6 @@
 import { Suspense, useCallback, useDeferredValue } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
+import { PageTransitionLoader } from './design-system/PageTransitionLoader'
 import { StudioShell } from './design-system/StudioShell'
 import { WorkspaceBoundary } from './design-system/WorkspaceBoundary'
 import {
@@ -13,26 +14,10 @@ import {
   prefetchByRoute,
 } from './workspaceLoaders'
 
-function WorkspaceFallback() {
-  return (
-    <div
-      style={{
-        flex: 1,
-        display: 'grid',
-        placeItems: 'center',
-        color: 'var(--sk-text-3)',
-        fontSize: 13,
-      }}
-    >
-      正在载入工作台…
-    </div>
-  )
-}
-
 /**
  * 真·零白闪路由容器：
  * 通过 React 19 useDeferredValue(location) 将路由渲染滞后到新工坊 chunk 就绪后再提交，
- * 弱网首次切换工坊时旧页面保持稳定不闪白，并由顶栏 2px 流光进度条给出即时反馈。
+ * 弱网首次切换工坊时旧页面保持稳定不闪白，并由顶栏流光进度条 + 方向感知动画平滑衔接。
  */
 function StudioRoutesShell() {
   const location = useLocation()
@@ -45,7 +30,11 @@ function StudioRoutesShell() {
     if (mode === 'eraser') {
       return (
         <WorkspaceBoundary name="框选消除">
-          <Suspense fallback={<WorkspaceFallback />}>
+          <Suspense
+            fallback={
+              <PageTransitionLoader compact label="正在准备框选消除画布" hint="PatchMatch 即时就绪 · 按需加载 LaMa" />
+            }
+          >
             <LazyEraserWorkspace />
           </Suspense>
         </WorkspaceBoundary>
@@ -53,7 +42,11 @@ function StudioRoutesShell() {
     }
     return (
       <WorkspaceBoundary name="拼图工坊">
-        <Suspense fallback={<WorkspaceFallback />}>
+        <Suspense
+          fallback={
+            <PageTransitionLoader compact label="正在准备拼图工坊" hint="207 套网格布局与长拼图切片" />
+          }
+        >
           <LazyCollageWorkspace />
         </Suspense>
       </WorkspaceBoundary>
@@ -62,7 +55,7 @@ function StudioRoutesShell() {
 
   return (
     <StudioShell onPrefetchRoute={prefetchByRoute} isRouting={isRouting}>
-      <Suspense fallback={<WorkspaceFallback />}>
+      <Suspense fallback={<PageTransitionLoader label="正在切换创作工作台" hint="纯本地引擎按需载入" />}>
         <Routes location={deferredLocation}>
           <Route
             path="/"

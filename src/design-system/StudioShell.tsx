@@ -31,6 +31,21 @@ import { AiModelCenterModal, type ControlCenterTab } from './AiModelCenterModal'
 import { CommandPaletteModal } from './CommandPaletteModal'
 
 type StudioId = 'vector' | 'photo' | 'video' | 'tools' | 'home'
+type TransitionDir = 'forward' | 'back' | 'home' | 'fade'
+
+const STUDIO_ORDER: Record<StudioId, number> = {
+  vector: 0,
+  photo: 1,
+  video: 2,
+  tools: 3,
+  home: 4,
+}
+
+function computeDirection(from: StudioId, to: StudioId): TransitionDir {
+  if (from === to) return 'fade'
+  if (to === 'home' || from === 'home') return 'home'
+  return STUDIO_ORDER[to] > STUDIO_ORDER[from] ? 'forward' : 'back'
+}
 
 interface NavItem {
   id: Exclude<StudioId, 'home'>
@@ -88,6 +103,7 @@ export function StudioShell({ children, onPrefetchRoute, isRouting = false }: St
   }, [pathname, search, recordRecent])
 
   const [isPending, startTransition] = useTransition()
+  const [navDir, setNavDir] = useState<TransitionDir>('fade')
   const [controlCenterOpen, setControlCenterOpen] = useState(false)
   const [controlCenterTab, setControlCenterTab] = useState<ControlCenterTab>('general')
   const [commandOpen, setCommandOpen] = useState(false)
@@ -196,12 +212,15 @@ export function StudioShell({ children, onPrefetchRoute, isRouting = false }: St
 
   const navigateSmooth = useCallback(
     (to: string) => {
+      const targetPathname = to.split('?')[0] || '/'
+      const nextStudio = resolveStudioId(targetPathname)
+      setNavDir(computeDirection(active, nextStudio))
       onPrefetchRoute?.(to)
       startTransition(() => {
         navigate(to)
       })
     },
-    [navigate, onPrefetchRoute],
+    [active, navigate, onPrefetchRoute],
   )
 
   const handleNavClick = useCallback(
@@ -322,7 +341,8 @@ export function StudioShell({ children, onPrefetchRoute, isRouting = false }: St
       </header>
 
       <main className="sk-main">
-        <div key={active} className="sk-route-stage">
+        <span key={`sweep-${active}`} className={`sk-stage-sweep dir-${navDir}`} aria-hidden="true" />
+        <div key={active} className={`sk-route-stage dir-${navDir}`}>
           {children}
         </div>
       </main>

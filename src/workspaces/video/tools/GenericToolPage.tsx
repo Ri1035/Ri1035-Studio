@@ -7,11 +7,14 @@ import FileUpload from '../components/FileUpload'
 import ProgressBar from '../components/ProgressBar'
 import ToolShell from '../components/ToolShell'
 import { ImageHandoffButtons } from '../components/ImageHandoffButtons'
+import { MediaResultPreview } from '../components/MediaResultPreview'
 import { cancelCurrentFFmpeg, isCancelledError, runFFmpegTask } from '../../../engines/video/lib/ffmpegEngine'
 import { makeIoNames } from '../../../engines/video/lib/fileUrl'
 import { generateFFmpegArgs, QUALITY_OPTIONS } from '../../../engines/video/lib/ffmpegCommands'
 import { transcodeWithFallback, type NativeContainer } from '../../../engines/video/lib/webcodecs'
-import { replaceExtension, downloadBlob, formatFileSize } from '../../../engines/video/lib/utils'
+import { replaceExtension, downloadBlob } from '../../../engines/video/lib/utils'
+import { addHistory, updateHistory } from '../../../engines/video/lib/history'
+import { addErrorLog } from '../../../engines/video/lib/errorLog'
 
 export default function GenericToolPage({ forcedId }: { forcedId?: string }) {
   const { id: paramId } = useParams<{ id: string }>()
@@ -23,10 +26,12 @@ export default function GenericToolPage({ forcedId }: { forcedId?: string }) {
   const [quality, setQuality] = useState('192k')
   const [processing, setProcessing] = useState(false)
   const [progress, setProgress] = useState(0)
-  const [result, setResult] = useState<{ blob: Blob; name: string } | null>(null)
+  const [result, setResult] = useState<{ blob: Blob; name: string; inputSize: number; durationMs: number } | null>(null)
   const [error, setError] = useState('')
   const [engineLoading, setEngineLoading] = useState(false)
   const cancelledRef = useRef(false)
+  const historyIdRef = useRef<string | null>(null)
+  const startTimeRef = useRef<number>(0)
 
   if (!tool) {
     return (
@@ -48,6 +53,13 @@ export default function GenericToolPage({ forcedId }: { forcedId?: string }) {
     setEngineLoading(false)
     setProgress(0)
     setError('已取消处理')
+    if (historyIdRef.current) {
+      updateHistory(historyIdRef.current, {
+        status: 'failed',
+        errorMessage: '用户取消处理',
+        duration: Date.now() - startTimeRef.current,
+      })
+    }
   }
 
   const handleStart = async () => {
@@ -58,6 +70,17 @@ export default function GenericToolPage({ forcedId }: { forcedId?: string }) {
     setProgress(0)
     setError('')
     setResult(null)
+    startTimeRef.current = Date.now()
+
+    const record = addHistory({
+      toolId: tool.id,
+      toolName: tool.name,
+      inputFileName: file.name,
+      inputFileSize: file.size,
+      outputExt: config.outputExt,
+      status: 'processing',
+    })
+    historyIdRef.current = record.id
 
     const { inputName, outputName } = makeIoNames(file.name, config.outputExt)
 
@@ -93,12 +116,37 @@ export default function GenericToolPage({ forcedId }: { forcedId?: string }) {
           })
         : await ffmpegRun()
 
-      setResult({ blob, name: replaceExtension(file.name, config.outputExt) })
+      const durationMs = Date.now() - startTimeRef.current
+      const outName = replaceExtension(file.name, config.outputExt)
+      setResult({ blob, name: outName, inputSize: file.size, durationMs })
+      updateHistory(record.id, {
+        status: 'success',
+        outputFileName: outName,
+        outputFileSize: blob.size,
+        duration: durationMs,
+      })
     } catch (e: unknown) {
       if (cancelledRef.current || isCancelledError(e)) {
         setError('已取消处理')
+        updateHistory(record.id, {
+          status: 'failed',
+          errorMessage: '用户取消处理',
+          duration: Date.now() - startTimeRef.current,
+        })
       } else {
-        setError(e instanceof Error ? e.message : '处理失败，请重试')
+        const errMsg = e instanceof Error ? e.message : '处理失败，请重试'
+        setError(errMsg)
+        updateHistory(record.id, {
+          status: 'failed',
+          errorMessage: errMsg,
+          duration: Date.now() - startTimeRef.current,
+        })
+        addErrorLog({
+          type: 'ffmpeg',
+          message: errMsg,
+          stack: e instanceof Error ? e.stack : undefined,
+          toolId: tool.id,
+        })
       }
     } finally {
       setProcessing(false)
@@ -108,97 +156,105 @@ export default function GenericToolPage({ forcedId }: { forcedId?: string }) {
 
   return (
     <ToolShell tool={tool}>
-        {!result ? (
-          <>
-            <FileUpload
-              accept={config?.accept || '*'}
-              selectedFiles={file ? [file] : []}
-              onFilesSelected={(files) => {
-                setFile(files[0])
-                setResult(null)
-              }}
-              onRemove={() => setFile(null)}
-            />
+      {!result ? (
+        <>
+          <FileUpload
+            accept={config?.accept || '*'}
+            selectedFiles={file ? [file] : []}
+            onFilesSelected={(files) => {
+              setFile(files[0])
+              setResult(null)
+              setError('')
+            }}
+            onRemove={() => setFile(null)}
+          />
 
-            {file && config?.params && config.params.length > 0 && (
-              <div className="mt-5 space-y-4 animate-slide-up">
-                {config.params.map((p) => (
-                  <div key={p.key}>
-                    <label className="label">{p.label}</label>
-                    {p.type === 'select' && (
-                      <select
-                        className="select"
+          {file && config?.params && config.params.length > 0 && (
+            <div className="mt-5 space-y-4 animate-slide-up">
+              {config.params.map((p) => (
+                <div key={p.key}>
+                  <label className="label">{p.label}</label>
+                  {p.type === 'select' && (
+                    <select
+                      className="select"
+                      value={params[p.key] || String(p.default)}
+                      onChange={(e) => setParams((prev) => ({ ...prev, [p.key]: e.target.value }))}
+                    >
+                      {p.options?.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {p.type === 'slider' && (
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="range"
+                        min={p.min}
+                        max={p.max}
+                        step={p.step}
                         value={params[p.key] || String(p.default)}
                         onChange={(e) => setParams((prev) => ({ ...prev, [p.key]: e.target.value }))}
-                      >
-                        {p.options?.map((o) => (
-                          <option key={o.value} value={o.value}>
-                            {o.label}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    {p.type === 'slider' && (
-                      <div className="flex items-center gap-3">
-                        <input
-                          type="range"
-                          min={p.min}
-                          max={p.max}
-                          step={p.step}
-                          value={params[p.key] || String(p.default)}
-                          onChange={(e) => setParams((prev) => ({ ...prev, [p.key]: e.target.value }))}
-                        />
-                        <span className="text-sm font-medium w-16 text-right" style={{ color: 'var(--ks-text-secondary)' }}>
-                          {params[p.key] || p.default}
-                          {p.unit}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {file && config?.showQuality && (
-              <div className="mt-5 animate-slide-up">
-                <label className="label">{t('quality')}</label>
-                <select className="select" value={quality} onChange={(e) => setQuality(e.target.value)}>
-                  {QUALITY_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {processing && (
-              <div className="mt-5 animate-slide-up space-y-2.5">
-                <ProgressBar progress={progress} label={engineLoading ? t('loadingEngine') : t('processing')} indeterminate={engineLoading} />
-                <div className="flex justify-end">
-                  <button type="button" onClick={handleCancel} className="btn-secondary text-xs">
-                    取消处理
-                  </button>
+                      />
+                      <span className="text-sm font-medium w-16 text-right" style={{ color: 'var(--ks-text-secondary)' }}>
+                        {params[p.key] || p.default}
+                        {p.unit}
+                      </span>
+                    </div>
+                  )}
                 </div>
-              </div>
-            )}
+              ))}
+            </div>
+          )}
 
-            {error && (
-              <div className="mt-4 p-3.5 rounded-xl text-sm whitespace-pre-wrap" style={{ background: 'var(--ks-danger-soft)', color: 'var(--ks-danger)' }}>
-                {error}
-              </div>
-            )}
+          {file && config?.showQuality && (
+            <div className="mt-5 animate-slide-up">
+              <label className="label">{t('quality')}</label>
+              <select className="select" value={quality} onChange={(e) => setQuality(e.target.value)}>
+                {QUALITY_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
+          {processing && (
+            <div className="mt-5 animate-slide-up space-y-2.5">
+              <ProgressBar
+                progress={progress}
+                label={engineLoading ? t('loadingEngine') : t('processing')}
+                indeterminate={engineLoading}
+                showPercent={!engineLoading}
+              />
+              <div className="flex justify-end">
+                <button type="button" onClick={handleCancel} className="btn-secondary text-xs">
+                  取消处理
+                </button>
+              </div>
+            </div>
+          )}
+
+          {error && (
+            <div className="mt-4 p-3.5 rounded-xl text-sm whitespace-pre-wrap" style={{ background: 'var(--ks-danger-soft)', color: 'var(--ks-danger)' }}>
+              {error}
+            </div>
+          )}
+
+          {file && (
             <div className="mt-6 flex gap-3">
-              <button type="button" onClick={handleStart} disabled={!file || processing} className="btn-primary flex-1">
+              <button type="button" onClick={handleStart} disabled={processing} className="btn-primary flex-1">
                 {processing ? t('processing') : t('start')}
               </button>
-              {file && !processing && (
+              {!processing && (
                 <button
                   type="button"
                   onClick={() => {
                     setFile(null)
                     setResult(null)
+                    setError('')
                   }}
                   className="btn-secondary"
                 >
@@ -206,50 +262,51 @@ export default function GenericToolPage({ forcedId }: { forcedId?: string }) {
                 </button>
               )}
             </div>
-          </>
-        ) : (
-          <div className="text-center py-6 animate-slide-up">
-            <div
-              style={{
-                width: 52,
-                height: 52,
-                borderRadius: '50%',
-                background: 'var(--ks-success-soft)',
-                color: 'var(--ks-success)',
-                margin: '0 auto 14px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <CheckCircle2 size={28} />
+          )}
+        </>
+      ) : (
+        <div className="video-result-panel animate-slide-up">
+          <div className="video-result-head">
+            <div className="video-result-check">
+              <CheckCircle2 size={24} />
             </div>
-            <h3 className="text-lg font-bold mb-1">{t('done')}</h3>
-            <p className="text-sm mb-1" style={{ color: 'var(--ks-text-secondary)' }}>
-              {result.name}
-            </p>
-            <p className="text-xs mb-6" style={{ color: 'var(--ks-text-tertiary)' }}>
-              {formatFileSize(result.blob.size)}
-            </p>
-            <div className="flex gap-3 justify-center">
-              <button type="button" onClick={() => downloadBlob(result.blob, result.name)} className="btn-primary">
-                <Download size={15} /> {t('download')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setResult(null)
-                  setFile(null)
-                  setProgress(0)
-                }}
-                className="btn-secondary"
-              >
-                {t('reset')}
-              </button>
+            <div>
+              <h3 className="text-base font-bold" style={{ color: 'var(--ks-text)', margin: 0 }}>
+                {t('done')}
+              </h3>
+              <p className="text-xs" style={{ color: 'var(--ks-text-secondary)', margin: '2px 0 0' }}>
+                {result.name}
+              </p>
             </div>
-            <ImageHandoffButtons blob={result.blob} name={result.name} />
           </div>
-        )}
+
+          <MediaResultPreview
+            blob={result.blob}
+            name={result.name}
+            inputSize={result.inputSize}
+            durationMs={result.durationMs}
+          />
+
+          <div className="mt-5 flex flex-wrap gap-3 justify-center">
+            <button type="button" onClick={() => downloadBlob(result.blob, result.name)} className="btn-primary">
+              <Download size={15} /> {t('download')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setResult(null)
+                setFile(null)
+                setProgress(0)
+                setError('')
+              }}
+              className="btn-secondary"
+            >
+              处理新文件
+            </button>
+          </div>
+          <ImageHandoffButtons blob={result.blob} name={result.name} />
+        </div>
+      )}
     </ToolShell>
   )
 }
