@@ -5,6 +5,7 @@ import { CATEGORY_LABELS, getToolById, type ToolCategory } from '../../../engine
 import {
   resolveVideoWorkbench,
   TOTAL_VIDEO_WORKBENCHES,
+  VIDEO_CATEGORY_ORDER,
   VIDEO_WORKBENCHES,
   type VideoWorkbenchMeta,
   type WorkbenchSubTool,
@@ -28,7 +29,6 @@ import '../video.css'
 
 type FilterCat = 'all' | 'favorites' | ToolCategory
 
-const CATEGORY_ORDER: ToolCategory[] = ['convert', 'video', 'audio']
 const LAST_VIDEO_TOOL_KEY = 'ri1035_video_last_v1'
 
 const SPECIAL_COMPONENTS: Record<string, ComponentType> = {
@@ -67,7 +67,7 @@ function loadLastVideoToolId(): string {
   } catch {
     /* ignore */
   }
-  return 'video-converter'
+  return 'audio-extract'
 }
 
 interface FilteredWorkbenchItem {
@@ -136,7 +136,7 @@ export function VideoWorkbench() {
       return items.length > 0 ? [{ key: 'favorites', label: '我的收藏', items }] : []
     }
 
-    const cats = cat === 'all' ? CATEGORY_ORDER : [cat]
+    const cats = cat === 'all' ? VIDEO_CATEGORY_ORDER : [cat]
     return cats
       .map((c) => ({
         key: c,
@@ -225,9 +225,9 @@ export function VideoWorkbench() {
               {(
                 [
                   { id: 'all', label: '全部' },
+                  { id: 'audio', label: '音频' },
                   { id: 'convert', label: '转换' },
                   { id: 'video', label: '视频' },
-                  { id: 'audio', label: '音频' },
                   { id: 'favorites', label: '收藏' },
                 ] as { id: FilterCat; label: string }[]
               ).map((tab) => (
@@ -384,8 +384,8 @@ export function VideoWorkbench() {
           ) : (
             <div className="video-not-found">
               <p>未找到对应音视频工具，请从左侧导航选择</p>
-              <Link to="/video/tool/video-converter" className="btn-primary inline-flex">
-                打开视频格式转换
+              <Link to="/video/tool/audio-extract" className="btn-primary inline-flex">
+                打开音频提取与分离
               </Link>
             </div>
           )}

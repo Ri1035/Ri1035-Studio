@@ -19,6 +19,7 @@ import {
   Layers,
   Mic,
   Moon,
+  MoveHorizontal,
   Music,
   PenTool,
   RotateCcw,
@@ -40,6 +41,7 @@ import {
 } from '../../engines/ai/modelHub'
 import { useThemeStore } from '../../shared/themeStore'
 import { APP_AUTHOR, APP_NAME, APP_PROFILE, APP_VERSION } from '../../version'
+import { HomeParticlesCanvas } from './HomeParticlesCanvas'
 import './home.css'
 
 const CURRENT_YEAR = new Date().getFullYear()
@@ -458,6 +460,11 @@ export default function HomeWorkspace() {
         <div className="ws-aurora-grid" />
       </div>
 
+      {/* 晴蓝樱粉交互星尘粒子层（随视口常驻，不阻挡任何交互） */}
+      <div className="ws-particles-sticky" aria-hidden="true">
+        <HomeParticlesCanvas theme={resolvedTheme} />
+      </div>
+
       <div className="ws-home-inner">
         {/* ══════════════ 第一屏：极光舞台 + 4 模式实时可交互工作台沙盒 ══════════════ */}
         <section className="ws-home-hero">
@@ -774,7 +781,10 @@ export default function HomeWorkspace() {
                   <div
                     ref={compareRef}
                     className={`ws-pg-compare bg-${photoBackdrop}`}
+                    onDragStart={(e) => e.preventDefault()}
                     onPointerDown={(e) => {
+                      e.preventDefault()
+                      e.currentTarget.setPointerCapture?.(e.pointerId)
                       setSplitDragging(true)
                       updateSplitFromClientX(e.clientX)
                     }}
@@ -782,7 +792,7 @@ export default function HomeWorkspace() {
                       if (splitDragging || e.buttons === 1) updateSplitFromClientX(e.clientX)
                     }}
                     onPointerUp={() => setSplitDragging(false)}
-                    onPointerLeave={() => setSplitDragging(false)}
+                    onPointerCancel={() => setSplitDragging(false)}
                   >
                     {/* 底层：精修后（去背景+纯净高光图形） */}
                     <div className="ws-pg-compare-after">
@@ -804,8 +814,7 @@ export default function HomeWorkspace() {
                     {/* 分屏拉链手柄 */}
                     <div className="ws-pg-compare-line" style={{ left: `${splitPct}%` }}>
                       <div className="ws-pg-compare-knob" aria-label="左右拖动对比">
-                        <span>◀</span>
-                        <span>▶</span>
+                        <MoveHorizontal size={14} strokeWidth={2.2} aria-hidden="true" />
                       </div>
                     </div>
                   </div>

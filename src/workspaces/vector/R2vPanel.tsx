@@ -1027,9 +1027,9 @@ export function R2vPanel({
             <>
               {analysis && (
                 <div className="sk-callout">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 8px', fontWeight: 600 }}>
                     <span>{TYPE_LABELS[analysis.info.type]}</span>
-                    <span>
+                    <span style={{ color: 'var(--sk-accent)', fontSize: 11.5 }}>
                       {QUALITY_LABELS[analysis.info.quality]} · {analysis.info.colors} 色
                     </span>
                   </div>

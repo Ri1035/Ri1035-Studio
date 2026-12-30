@@ -22,7 +22,50 @@ export interface VideoWorkbenchMeta {
   subTools: WorkbenchSubTool[]
 }
 
+/** 音视频侧栏与总览分类展示顺序：音频工具位于格式转换上方 */
+export const VIDEO_CATEGORY_ORDER: readonly ToolCategory[] = ['audio', 'convert', 'video']
+
 export const VIDEO_WORKBENCHES: readonly VideoWorkbenchMeta[] = [
+  // ── 音频工具（3 项，原 6 项整合 + 全新 AI 降噪 & AI 人声分离） ──
+  {
+    id: 'audio-extract',
+    name: '音频提取与分离',
+    nameEn: 'Audio Extract & Stems',
+    description: '视频抽音轨（含区间截取）、AI 人声/纯伴奏双轨分离与视频消音',
+    category: 'audio',
+    tags: ['提取音频', '人声提取', '去人声', '纯伴奏', 'UVR', '消音'],
+    subTools: [
+      { id: 'extract-audio', label: '视频抽音轨', desc: '从视频提取 MP3/WAV/FLAC/OGG/AAC，支持指定时间段截取' },
+      { id: 'vocal-separation', label: '人声 / 伴奏分离', desc: 'UVR Kim_Vocal_2 AI 双轨提取干声与纯伴奏 + 0 MB 快速立体声分离' },
+      { id: 'mute-video', label: '视频消音', desc: '无损剔除视频全部音频轨道，秒出静音 MP4' },
+    ],
+  },
+  {
+    id: 'audio-denoise',
+    name: '音频降噪增强',
+    nameEn: 'Audio Denoise',
+    description: '0 MB 极速频谱降噪 + DeepFilterNet3 48kHz AI 深度人声降噪',
+    category: 'audio',
+    tags: ['音频降噪', '去底噪', '去电流声', '去风噪', '人声增强', 'DeepFilterNet3'],
+    subTools: [
+      { id: 'audio-denoise', label: '智能人声降噪', desc: '内置零下载频谱降噪与按需 AI DeepFilterNet3 双引擎，支持降噪前后对比试听' },
+    ],
+  },
+  {
+    id: 'audio-edit',
+    name: '音频剪辑与配乐',
+    nameEn: 'Audio Edit & BGM',
+    description: '音频裁剪、多轨拼接合并、码率压缩与视频加背景音乐',
+    category: 'audio',
+    tags: ['音频剪辑', '音频合并', '音频压缩', 'BGM', '配乐'],
+    subTools: [
+      { id: 'audio-trimmer', label: '音频剪辑', desc: '可视化时间轴精准裁剪音频片段' },
+      { id: 'audio-merger', label: '音频合并', desc: '多段音频按顺序无缝拼接导出' },
+      { id: 'audio-compress', label: '音频压缩', desc: '按目标码率高效压缩音频体积' },
+      { id: 'add-bgm', label: '视频加 BGM', desc: '为视频添加背景音乐并支持循环与音量混合' },
+    ],
+  },
+
   // ── 格式转换（2 项，原 22 项合并） ──
   {
     id: 'video-converter',
@@ -49,7 +92,7 @@ export const VIDEO_WORKBENCHES: readonly VideoWorkbenchMeta[] = [
     ],
   },
 
-  // ── 视频工坊（6 项，原 21 项合并） ──
+  // ── 视频工具（6 项，原 21 项合并） ──
   {
     id: 'video-compress',
     name: '视频压缩',
@@ -131,46 +174,6 @@ export const VIDEO_WORKBENCHES: readonly VideoWorkbenchMeta[] = [
       { id: 'image-to-video', label: '图片转视频', desc: '多张图片按顺序合成相册视频' },
       { id: 'image-to-gif', label: '图片转 GIF', desc: '多张照片合成动态 GIF 表情包' },
       { id: 'thumbnail-extract', label: '提取预览图', desc: '批量抽取视频关键帧并可直发图片/拼图工坊' },
-    ],
-  },
-
-  // ── 音频工坊（3 项，原 6 项整合 + 全新 AI 降噪 & AI 人声分离） ──
-  {
-    id: 'audio-extract',
-    name: '音频提取与分离',
-    nameEn: 'Audio Extract & Stems',
-    description: '视频抽音轨（含区间截取）、AI 人声/纯伴奏双轨分离与视频消音',
-    category: 'audio',
-    tags: ['提取音频', '人声提取', '去人声', '纯伴奏', 'UVR', '消音'],
-    subTools: [
-      { id: 'extract-audio', label: '视频抽音轨', desc: '从视频提取 MP3/WAV/FLAC/OGG/AAC，支持指定时间段截取' },
-      { id: 'vocal-separation', label: '人声 / 伴奏分离', desc: 'UVR Kim_Vocal_2 AI 双轨提取干声与纯伴奏 + 0 MB 快速立体声分离' },
-      { id: 'mute-video', label: '视频消音', desc: '无损剔除视频全部音频轨道，秒出静音 MP4' },
-    ],
-  },
-  {
-    id: 'audio-denoise',
-    name: '音频降噪增强',
-    nameEn: 'Audio Denoise',
-    description: '0 MB 极速频谱降噪 + DeepFilterNet3 48kHz AI 深度人声降噪',
-    category: 'audio',
-    tags: ['音频降噪', '去底噪', '去电流声', '去风噪', '人声增强', 'DeepFilterNet3'],
-    subTools: [
-      { id: 'audio-denoise', label: '智能人声降噪', desc: '内置零下载频谱降噪与按需 AI DeepFilterNet3 双引擎，支持降噪前后对比试听' },
-    ],
-  },
-  {
-    id: 'audio-edit',
-    name: '音频剪辑与配乐',
-    nameEn: 'Audio Edit & BGM',
-    description: '音频裁剪、多轨拼接合并、码率压缩与视频加背景音乐',
-    category: 'audio',
-    tags: ['音频剪辑', '音频合并', '音频压缩', 'BGM', '配乐'],
-    subTools: [
-      { id: 'audio-trimmer', label: '音频剪辑', desc: '可视化时间轴精准裁剪音频片段' },
-      { id: 'audio-merger', label: '音频合并', desc: '多段音频按顺序无缝拼接导出' },
-      { id: 'audio-compress', label: '音频压缩', desc: '按目标码率高效压缩音频体积' },
-      { id: 'add-bgm', label: '视频加 BGM', desc: '为视频添加背景音乐并支持循环与音量混合' },
     ],
   },
 ] as const

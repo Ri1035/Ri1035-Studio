@@ -1,4 +1,5 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
+import { MoveHorizontal } from 'lucide-react'
 import type { R2vViewMode } from '../../engines/vector/types'
 
 interface Props {
@@ -51,6 +52,7 @@ export function VectorViewport({
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('[data-split-handle]')) return
+    e.preventDefault()
     dragRef.current = { active: true, sx: e.clientX, sy: e.clientY, ox: panX, oy: panY }
     setDragging(true)
     e.currentTarget.setPointerCapture?.(e.pointerId)
@@ -58,6 +60,7 @@ export function VectorViewport({
 
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (sliding && splitBoxRef.current) {
+      e.preventDefault()
       const r = splitBoxRef.current.getBoundingClientRect()
       const next = Math.max(0.03, Math.min(0.97, (e.clientX - r.left) / Math.max(1, r.width)))
       onSplitChange(next)
@@ -93,7 +96,9 @@ export function VectorViewport({
           ref={splitBoxRef}
           className="sk-split-stage sk-checker"
           onWheel={onWheel}
+          onDragStart={(e) => e.preventDefault()}
           onPointerDown={(e) => {
+            e.preventDefault()
             if ((e.target as HTMLElement).closest('[data-split-handle]')) {
               setSliding(true)
               e.currentTarget.setPointerCapture?.(e.pointerId)
@@ -106,20 +111,37 @@ export function VectorViewport({
           onPointerCancel={stopDrag}
         >
           <div className="sk-split-layer">
-            <img src={svgUrl} alt="矢量结果" style={imgStyle(false)} />
+            <img src={svgUrl} alt="矢量结果" draggable={false} style={imgStyle(false)} />
           </div>
           <div
             className="sk-split-layer"
             style={{ clipPath: `inset(0 ${(100 - pct).toFixed(2)}% 0 0)` }}
           >
-            <img src={srcUrl} alt="原图" style={imgStyle(true)} />
+            <img src={srcUrl} alt="原图" draggable={false} style={imgStyle(true)} />
           </div>
           <div
             data-split-handle="1"
             className="sk-split-divider"
+            role="slider"
+            tabIndex={0}
+            aria-label="拖拽对比原图与矢量结果"
+            aria-valuemin={3}
+            aria-valuemax={97}
+            aria-valuenow={Math.round(pct)}
             style={{ left: `${pct.toFixed(2)}%`, pointerEvents: 'auto', cursor: 'ew-resize' }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowLeft') {
+                e.preventDefault()
+                onSplitChange(Math.max(0.03, splitPos - 0.03))
+              } else if (e.key === 'ArrowRight') {
+                e.preventDefault()
+                onSplitChange(Math.min(0.97, splitPos + 0.03))
+              }
+            }}
           >
-            <div className="sk-split-handle">⇄</div>
+            <div className="sk-split-handle" aria-hidden="true">
+              <MoveHorizontal size={15} strokeWidth={2.2} />
+            </div>
           </div>
         </div>
       </div>
@@ -139,12 +161,13 @@ export function VectorViewport({
           className="sk-canvas-viewport sk-checker"
           style={{ cursor: dragging ? 'grabbing' : 'grab' }}
           onWheel={onWheel}
+          onDragStart={(e) => e.preventDefault()}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={stopDrag}
           onPointerCancel={stopDrag}
         >
-          <img className="sk-canvas-img" src={svgUrl} alt="矢量结果" style={imgStyle(false)} />
+          <img className="sk-canvas-img" src={svgUrl} alt="矢量结果" draggable={false} style={imgStyle(false)} />
         </div>
       </div>
     )
@@ -161,12 +184,13 @@ export function VectorViewport({
           className="sk-canvas-viewport sk-checker"
           style={{ cursor: dragging ? 'grabbing' : 'grab' }}
           onWheel={onWheel}
+          onDragStart={(e) => e.preventDefault()}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={stopDrag}
           onPointerCancel={stopDrag}
         >
-          <img className="sk-canvas-img" src={wireUrl} alt="线框与锚点" style={imgStyle(false)} />
+          <img className="sk-canvas-img" src={wireUrl} alt="线框与锚点" draggable={false} style={imgStyle(false)} />
         </div>
       </div>
     )
@@ -185,12 +209,13 @@ export function VectorViewport({
           className="sk-canvas-viewport sk-checker"
           style={{ cursor: dragging ? 'grabbing' : 'grab' }}
           onWheel={onWheel}
+          onDragStart={(e) => e.preventDefault()}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={stopDrag}
           onPointerCancel={stopDrag}
         >
-          <img className="sk-canvas-img" src={srcUrl} alt="原图" style={imgStyle(true)} />
+          <img className="sk-canvas-img" src={srcUrl} alt="原图" draggable={false} style={imgStyle(true)} />
         </div>
       </div>
 
@@ -205,13 +230,14 @@ export function VectorViewport({
           className="sk-canvas-viewport sk-checker"
           style={{ cursor: svgUrl ? (dragging ? 'grabbing' : 'grab') : 'default' }}
           onWheel={svgUrl ? onWheel : undefined}
+          onDragStart={(e) => e.preventDefault()}
           onPointerDown={svgUrl ? onPointerDown : undefined}
           onPointerMove={svgUrl ? onPointerMove : undefined}
           onPointerUp={svgUrl ? stopDrag : undefined}
           onPointerCancel={svgUrl ? stopDrag : undefined}
         >
           {svgUrl ? (
-            <img className="sk-canvas-img" src={svgUrl} alt="矢量化结果" style={imgStyle(false)} />
+            <img className="sk-canvas-img" src={svgUrl} alt="矢量化结果" draggable={false} style={imgStyle(false)} />
           ) : (
             <div style={{ textAlign: 'center', color: 'var(--sk-text-3)', padding: 20 }}>
               <div style={{ fontWeight: 600, color: 'var(--sk-text-2)' }}>点击「开始转换」</div>

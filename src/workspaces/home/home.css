@@ -166,9 +166,31 @@
   -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 24%, #000 25%, transparent 80%);
 }
 
+/* ── 晴蓝樱粉交互式粒子画布（随视口常驻，零占位、不拦截事件） ── */
+.ws-particles-sticky {
+  position: sticky;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ws-particles-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(100dvh - var(--sk-topbar-h, 52px));
+  display: block;
+  pointer-events: none;
+}
+
 .ws-home-inner {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   max-width: 1160px;
   margin: 0 auto;
   padding: 44px 24px 68px;
@@ -694,6 +716,8 @@
   overflow: hidden;
   cursor: ew-resize;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .ws-pg-compare.bg-checker {
