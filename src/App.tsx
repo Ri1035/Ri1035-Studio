@@ -7,8 +7,9 @@ const VectorWorkspace = lazy(() => import('./workspaces/vector/VectorWorkspace')
 const PhotoWorkspace = lazy(() => import('./workspaces/photo/PhotoWorkspace'))
 const EraserWorkspace = lazy(() => import('./workspaces/eraser/EraserWorkspace'))
 const CollageWorkspace = lazy(() => import('./workspaces/collage/CollageWorkspace'))
+const VideoWorkspace = lazy(() => import('./workspaces/video/VideoWorkspace'))
+const DevToolsWorkspace = lazy(() => import('./workspaces/devtools/DevToolsWorkspace'))
 const HomeWorkspace = lazy(() => import('./workspaces/home/HomeWorkspace'))
-const ComingSoonWorkspace = lazy(() => import('./workspaces/ComingSoonWorkspace'))
 
 function WorkspaceFallback() {
   return (
@@ -81,36 +82,34 @@ export default function App() {
               }
             />
             <Route
-              path="/video/*"
+              path="/video"
               element={
                 <WorkspaceBoundary name="音视频工坊">
-                  <ComingSoonWorkspace
-                    title="音视频工坊"
-                    milestone="M3"
-                    description="52 项本地剪辑转码工具，基于多线程 FFmpeg.wasm 与原生 WebCodecs"
-                    highlights={[
-                      '格式互转、无损裁剪拼接、音频提取、配乐调色、视频转 GIF 与多帧抽取',
-                      '支持搜索/分类/收藏导航与处理中途安全取消',
-                      '抽帧与 GIF 产物可一键内存直发至矢量、图标、图片、消除或拼图',
-                    ]}
-                  />
+                  <VideoWorkspace />
                 </WorkspaceBoundary>
               }
             />
             <Route
-              path="/tools/*"
+              path="/video/tool/:id"
+              element={
+                <WorkspaceBoundary name="音视频工坊">
+                  <VideoWorkspace />
+                </WorkspaceBoundary>
+              }
+            />
+            <Route
+              path="/tools"
               element={
                 <WorkspaceBoundary name="开发工具">
-                  <ComingSoonWorkspace
-                    title="开发工具"
-                    milestone="M3"
-                    description="20 款高频编码、格式转换、配色与图表渲染工具，全路由按需懒加载"
-                    highlights={[
-                      'JSON、进制/Base64/MD5/SHA、URL/JWT/UUID、Crontab、时间戳/GeoHash',
-                      'HTML 沙盒、Shiki 代码转图片、配色/取色、二维码与条形码',
-                      'Markdown、Mermaid、KaTeX 均按需动态加载，零首屏负担',
-                    ]}
-                  />
+                  <DevToolsWorkspace />
+                </WorkspaceBoundary>
+              }
+            />
+            <Route
+              path="/tools/:id"
+              element={
+                <WorkspaceBoundary name="开发工具">
+                  <DevToolsWorkspace />
                 </WorkspaceBoundary>
               }
             />

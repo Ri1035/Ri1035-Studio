@@ -87,23 +87,31 @@ const WORKSPACES = [
     id: 'video',
     to: '/video',
     icon: Film,
-    badge: 'M3 规划中 · 52 项工具',
-    ready: false,
+    badge: '已就绪 · 52 项工具',
+    ready: true,
     title: '音视频工坊',
     summary:
       '基于多线程 FFmpeg.wasm 与原生 WebCodecs 的本地剪辑转码台，支持格式互转、无损裁剪拼接、抽帧与 GIF 生成，结果直发视觉工坊。',
-    chips: [{ label: '多线程 FFmpeg', to: '/video' }],
+    chips: [
+      { label: '视频转码', to: '/video/tool/video-converter' },
+      { label: '视频转 GIF', to: '/video/tool/video-to-gif' },
+      { label: '多线程 FFmpeg', to: '/video' },
+    ],
   },
   {
     id: 'tools',
     to: '/tools',
     icon: Wrench,
-    badge: 'M3 规划中 · 20 款工具',
-    ready: false,
+    badge: '已就绪 · 20 款工具',
+    ready: true,
     title: '开发工具',
     summary:
       'JSON、编码哈希、JWT、Crontab、配色取色、代码美化图片、二维码条码与 Markdown/Mermaid/KaTeX 全路由按需懒加载。',
-    chips: [{ label: '按需懒加载', to: '/tools' }],
+    chips: [
+      { label: 'JSON 解析', to: '/tools/json-parser' },
+      { label: 'Mermaid 图表', to: '/tools/mermaid' },
+      { label: '代码转图片', to: '/tools/code-to-image' },
+    ],
   },
 ] as const
 

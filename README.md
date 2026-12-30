@@ -8,7 +8,7 @@
 
 **纯浏览器本地运行的矢量、图标、图像与多媒体统一创作工作台**
 
-[![Version](https://img.shields.io/badge/Version-v1.1-2192EB?style=for-the-badge)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v1.2-2192EB?style=for-the-badge)](./CHANGELOG.md)
 [![Privacy](https://img.shields.io/badge/100%25_%E6%9C%AC%E5%9C%B0%E9%9B%B6%E4%B8%8A%E4%BC%A0-FF7B95?style=for-the-badge)](#架构与零拷贝流转)
 [![Stack](https://img.shields.io/badge/React_19_+_Vite_8_+_WASM-B1E0F6?style=for-the-badge&labelColor=142033&color=2192EB)](#技术栈)
 [![Theme](https://img.shields.io/badge/Theme-%23B1E0F6_%7C_%232192EB_%7C_%23FAC1D7_%7C_%23FF7B95-FAC1D7?style=for-the-badge&labelColor=142033)](#设计系统与主题)
@@ -49,8 +49,8 @@
 | **框选消除** | `/eraser` | **已就绪** | 矩形框选去水印/文字/杂物，**框外像素逐字节无损导出 PNG**；默认毫秒级 PatchMatch 零下载，按需切换同源 `/ort/` **多核 WASM SIMD LaMa** 精细模型，支持浮动透明贴纸 |
 | **拼图工坊** | `/collage` | **已就绪** | 1~16 张图片 **207 套网格布局**、原图比例不裁切拼图、长拼图交叉渐变无缝拼接与分屏切片导出、自由变形文字/水印与跨工坊共享 IndexedDB 贴纸素材库 |
 | **个人主页与总览** | `/home` | **已就绪** | 绝不开屏打扰，仅在点击顶栏右侧「主页」按钮时单窗口按需切换，展示工坊能力矩阵、架构亮点与创作者主页 |
-| **音视频工坊** | `/video` | `M3` | 52 项本地剪辑转码工具（多线程 `FFmpeg.wasm` + 原生 `WebCodecs`），抽帧/GIF 直发视觉工坊 |
-| **开发工具** | `/tools` | `M3` | 20 款高频编码/格式化/配色/代码转图/二维码/Markdown/Mermaid/KaTeX 全路由按需懒加载 |
+| **音视频工坊** | `/video` | **已就绪** | 52 项本地剪辑转码工具（多线程 `FFmpeg.wasm` + 原生 `WebCodecs`），支持秒搜/收藏/历史/取消，抽帧与 GIF 一键零拷贝直发视觉工坊 |
+| **开发工具** | `/tools` | **已就绪** | 20 款高频编码/格式化/配色/代码转图/二维码/Markdown/Mermaid/KaTeX 全路由按需懒加载，适配亮/暗双模式 |
 
 ---
 
@@ -58,11 +58,13 @@
 
 ```mermaid
 flowchart LR
-  subgraph Shell["统一粉蓝设计系统 · 单窗口外框"]
+  subgraph Shell["统一晴蓝樱粉设计系统 · 单窗口六大工坊"]
     V["矢量与图标 /"]
     P["图片工坊 /photo"]
     E["框选消除 /eraser"]
     C["拼图工坊 /collage"]
+    M["音视频工坊 /video"]
+    T["开发工具 /tools"]
     H["个人主页 /home"]
   end
 
@@ -74,6 +76,7 @@ flowchart LR
   P <--> BUS
   E <--> BUS
   C <--> BUS
+  M -- 抽帧 / GIF --> BUS
   E <--> IDB
   C <--> IDB
   V -.按需调用.-> HUB
@@ -89,13 +92,14 @@ Ri1035-Studio/
 │   ├── logo.svg / favicon.* / icon-*.png     # 全套多分辨率站点与应用图标
 │   ├── vendor/                               # resvg / vtracer / potrace / svgo / paper / imagetracer
 │   ├── ort/                                  # 同源多核 WASM SIMD ONNX Runtime 资产
+│   ├── ffmpeg-core/ & ffmpeg-core-mt/        # 同源单线程 & 多线程 FFmpeg 核心脚本
 │   └── _headers                              # COOP: same-origin + COEP: credentialless 隔离响应头
 ├── src/
-│   ├── design-system/                        # 粉蓝四色语义令牌、StudioShell、WorkspaceBoundary、HandoffMenu、模型中心弹窗
-│   ├── engines/                              # 零 DOM 纯算力内核（ai / vector / photo / eraser / collage）
-│   ├── shared/                               # 内存流转总线、流转注册表、共享 IndexedDB 素材库、主题状态、全局拖放
-│   ├── workspaces/                           # 路由级 React.lazy 自治工坊（vector / photo / eraser / collage / home）
-│   └── test/                                 # 12 套 Vitest 单元测试 + 跨工坊零直连架构门禁 + 版本与零水印守卫
+│   ├── design-system/                        # 晴蓝樱粉四色语义令牌、StudioShell、WorkspaceBoundary、HandoffMenu、模型中心弹窗
+│   ├── engines/                              # 零 DOM 纯算力内核（ai / vector / photo / eraser / collage / video）
+│   ├── shared/                               # 内存流转总线、流转注册表、共享 IndexedDB 素材库、主题状态、全局拖放、复制组件
+│   ├── workspaces/                           # 路由级 React.lazy 自治工坊（vector / photo / eraser / collage / video / devtools / home）
+│   └── test/                                 # 13 套 Vitest 单元测试 + 跨工坊零直连架构门禁 + 版本与零水印守卫
 └── scripts/                                  # Favicon 生成脚本 + 5 套矢量/AI 内核精度回归验证套件
 ```
 
@@ -129,6 +133,7 @@ Ri1035-Studio/
 - **前端框架**：React 19 · TypeScript · React Router 7 · Zustand · Tailwind CSS v4 · Vite 8
 - **矢量内核**：自研亚像素精绘引擎（Web Worker）· `resvg` · `VTracer` · `Potrace` · `SVGO v4` · `Paper.js`
 - **图像引擎**：`@jsquash/{avif,jpeg,oxipng,png,resize,webp}` · `gifsicle-wasm-browser` · `heic-to` · `exifr` · `piexifjs` · `JSZip`
+- **音视频与开发引擎**：`@ffmpeg/ffmpeg`（多线程 `core-mt`）· `mediabunny`（WebCodecs）· `Shiki`（按需 20 语言）· `Mermaid` · `KaTeX` · `QRCode` · `JsBarcode`
 - **本地推理**：`ONNX Runtime Web`（WebGPU / 多核 WASM SIMD）+ 跨源隔离响应头（`COOP` + `COEP: credentialless`）
 - **质量保障**：`Oxlint` · `Vitest` · 5 套矢量/AI 感知精度回归脚本
 

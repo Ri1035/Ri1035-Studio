@@ -35,8 +35,8 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'photo', to: '/photo', label: '图片工坊', icon: ImageIcon },
   { id: 'eraser', to: '/eraser', label: '框选消除', icon: Eraser },
   { id: 'collage', to: '/collage', label: '拼图工坊', icon: LayoutGrid },
-  { id: 'video', to: '/video', label: '音视频', icon: Film, milestone: 'M3' },
-  { id: 'tools', to: '/tools', label: '开发工具', icon: Wrench, milestone: 'M3' },
+  { id: 'video', to: '/video', label: '音视频', icon: Film },
+  { id: 'tools', to: '/tools', label: '开发工具', icon: Wrench },
 ]
 
 function resolveStudioId(pathname: string): StudioId {

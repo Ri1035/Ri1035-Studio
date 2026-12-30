@@ -28,6 +28,8 @@ export default defineConfig({
       '@jsquash/resize',
       'gifsicle-wasm-browser',
       'onnxruntime-web',
+      '@ffmpeg/ffmpeg',
+      '@ffmpeg/util',
     ],
   },
   worker: { format: 'es' },
@@ -43,6 +45,9 @@ export default defineConfig({
             id.includes('node_modules/react-router/')
           ) {
             return 'react-vendor'
+          }
+          if (id.includes('node_modules/@ffmpeg/')) {
+            return 'ffmpeg-vendor'
           }
           if (id.includes('node_modules/lucide-react/')) {
             return 'lucide-vendor'

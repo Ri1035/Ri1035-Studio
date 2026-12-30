@@ -70,11 +70,14 @@ describe('版本规范、零水印、架构隔离与内核完整性守卫', () =
     expect(hits).toEqual([])
   })
 
-  it('已彻底移除 @imgly/background-removal 重复依赖并保有同源 ORT 多核资产', () => {
+  it('已彻底移除 @imgly/background-removal 重复依赖并保有同源 ORT 多核与 FFmpeg 资产', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
     expect(pkg.dependencies?.['@imgly/background-removal']).toBeUndefined()
     expect(fs.existsSync(path.join(root, 'public/ort/ort-wasm-simd-threaded.mjs'))).toBe(true)
     expect(fs.existsSync(path.join(root, 'public/ort/ort-wasm-simd-threaded.wasm'))).toBe(true)
+    expect(fs.existsSync(path.join(root, 'public/ffmpeg-core/ffmpeg-core.js'))).toBe(true)
+    expect(fs.existsSync(path.join(root, 'public/ffmpeg-core-mt/ffmpeg-core.js'))).toBe(true)
+    expect(fs.existsSync(path.join(root, 'public/ffmpeg-core-mt/ffmpeg-core.worker.js'))).toBe(true)
   })
 
   it('KOKA-SVG 核心纯算力引擎与全部 vendor WASM 完整存在', () => {
