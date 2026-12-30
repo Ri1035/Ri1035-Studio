@@ -54,15 +54,16 @@ const WORKSPACES = [
     id: 'video',
     to: '/video',
     icon: Film,
-    badge: '52 项工具',
+    badge: '11 组核心工作台',
     tone: 'blue' as const,
     title: '音视频工坊',
     summary:
-      '基于多线程 FFmpeg.wasm（自建 R2 加速）与原生 WebCodecs 的本地剪辑转码台，支持无损裁剪拼接、抽帧与 GIF 生成。',
+      '基于多线程 FFmpeg.wasm 与原生 WebCodecs 的精简剪辑转码台，支持无损裁剪拼接、GIF 动图、AI 音频降噪与人声伴奏分离。',
     chips: [
       { label: '视频转码', to: '/video/tool/video-converter' },
+      { label: '音频降噪', to: '/video/tool/audio-denoise' },
+      { label: '人声/伴奏分离', to: '/video/tool/vocal-separation' },
       { label: '视频转 GIF', to: '/video/tool/video-to-gif' },
-      { label: '抽帧直发', to: '/video' },
     ],
   },
   {
@@ -96,7 +97,7 @@ const PILLARS = [
   {
     icon: Cpu,
     title: '按需外挂模型中心',
-    desc: '首屏 0 字节 AI 流量；超分、IS-Net、LaMa 与 FFmpeg 统一托管自建 R2 并本地持久缓存。',
+    desc: '首屏 0 字节 AI 流量；超分、IS-Net、LaMa、DeepFilterNet3 与 UVR 人声分离统一托管自建 R2 并本地持久缓存。',
   },
   {
     icon: Layers,

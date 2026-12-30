@@ -12,6 +12,7 @@ import {
   Images,
   Layers,
   Maximize2,
+  Mic,
   Minimize2,
   Music,
   Palette,
@@ -25,6 +26,7 @@ import {
   Type,
   Volume2,
   VolumeX,
+  Wand2,
   Zap,
 } from 'lucide-react'
 import type { ToolCategory } from '../../../engines/video/data/tools'
@@ -82,6 +84,16 @@ const ICON_MAP: Record<string, typeof Film> = {
   'audio-trimmer': Scissors,
   'audio-merger': Volume2,
   'audio-compress': Minimize2,
+  'audio-converter': AudioLines,
+  'audio-extract': Music,
+  'audio-denoise': Wand2,
+  'vocal-separation': Mic,
+  'audio-edit': Volume2,
+  'video-timeline': Scissors,
+  'video-frame': Crop,
+  'video-effects': Gauge,
+  'video-overlay': Captions,
+  'video-gif': Sparkles,
 }
 
 const CAT_COLORS: Record<ToolCategory, { bg: string; fg: string }> = {

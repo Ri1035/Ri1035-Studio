@@ -1,4 +1,5 @@
 import { CATEGORY_LABELS, TOOLS as VIDEO_TOOLS } from '../engines/video/data/tools'
+import { resolveVideoWorkbench } from '../engines/video/data/workbenches'
 
 export type CommandGroupId = 'vector' | 'photo' | 'video' | 'tools' | 'system'
 
@@ -307,6 +308,8 @@ export function searchStudioCommands(query: string, limit = 24): CommandEntry[] 
       'photo-dpi',
       'photo-split',
       'video-video-converter',
+      'video-audio-denoise',
+      'video-vocal-separation',
       'video-video-to-gif',
       'dev-json',
       'dev-qrcode',
@@ -365,7 +368,13 @@ export function findCommandByLocation(pathname: string, search: string): Command
   }
 
   if (pathname.startsWith('/video/tool/')) {
-    return STUDIO_COMMANDS.find((c) => c.route === pathname)
+    const exact = STUDIO_COMMANDS.find((c) => c.route === pathname)
+    if (exact) return exact
+    const id = pathname.slice('/video/tool/'.length)
+    const resolved = resolveVideoWorkbench(id)
+    if (resolved) {
+      return STUDIO_COMMANDS.find((c) => c.route === `/video/tool/${resolved.subToolId}`)
+    }
   }
 
   if (pathname.startsWith('/tools/')) {

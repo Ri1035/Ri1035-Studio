@@ -59,13 +59,14 @@ function devLog(...args: unknown[]): void {
 // 最终落到 SPA fallback 返回 index.html（Content-Type: text/html），动态 import 失败：
 //   TypeError: Failed to fetch dynamically imported module: .../ffmpeg-core.js?import=
 // injectQuery 对不以 './' 或 '/' 开头的绝对 URL 会原样返回，所以这里必须拼上 origin。
-const LOCAL_CORE_URL = new URL('/ffmpeg-core/ffmpeg-core.js', globalThis.location.origin).href
+const ORIGIN = globalThis.location?.origin || 'http://localhost'
+const LOCAL_CORE_URL = new URL('/ffmpeg-core/ffmpeg-core.js', ORIGIN).href
 
 // 多线程内核（优先）：core.js + pthread worker 本地自托管（合计仅 ~130KB），
 // wasm 优先走自建 Cloudflare R2 桶（避开 CF Pages 单文件 25MiB 限制），多 CDN 作为兜底。
 // 使用前提：页面 crossOriginIsolated 且存在 SharedArrayBuffer，否则本段会被跳过。
-const LOCAL_MT_CORE_URL = new URL('/ffmpeg-core-mt/ffmpeg-core.js', globalThis.location.origin).href
-const LOCAL_MT_WORKER_URL = new URL('/ffmpeg-core-mt/ffmpeg-core.worker.js', globalThis.location.origin).href
+const LOCAL_MT_CORE_URL = new URL('/ffmpeg-core-mt/ffmpeg-core.js', ORIGIN).href
+const LOCAL_MT_WORKER_URL = new URL('/ffmpeg-core-mt/ffmpeg-core.worker.js', ORIGIN).href
 
 // 单线程 wasm 源列表（自建 R2 第一优先 + 多 CDN 兜底）
 const WASM_CDNS = [

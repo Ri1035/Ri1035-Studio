@@ -1,7 +1,14 @@
 import { type ComponentType, useEffect, useMemo, useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router'
+import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { AlertCircle, History, PanelLeftClose, PanelLeftOpen, Search, Star, X } from 'lucide-react'
-import { CATEGORY_LABELS, TOOLS, TOTAL_TOOLS, getToolById, type ToolCategory, type ToolMeta } from '../../../engines/video/data/tools'
+import { CATEGORY_LABELS, getToolById, type ToolCategory } from '../../../engines/video/data/tools'
+import {
+  resolveVideoWorkbench,
+  TOTAL_VIDEO_WORKBENCHES,
+  VIDEO_WORKBENCHES,
+  type VideoWorkbenchMeta,
+  type WorkbenchSubTool,
+} from '../../../engines/video/data/workbenches'
 import { SubpageTransitionStage } from '../../../design-system/PageTransitionLoader'
 import { useSidebarStore } from '../../../shared/sidebarStore'
 import { ActiveVideoToolContext } from './ActiveToolContext'
@@ -16,6 +23,7 @@ import { VideoTrimmer, VideoSplitter, AudioTrimmer } from '../tools/timeline'
 import { VideoCrop, AddWatermark, RemoveWatermark, VideoColor, AddText, AddSubtitles } from '../tools/visual-edit'
 import { VideoToGif } from '../tools/gif-tools'
 import { ThumbnailExtract, AddBgm } from '../tools/misc'
+import { AudioConverter, AudioDenoiseTool, VocalSeparationTool } from '../tools/audio-studio'
 import '../video.css'
 
 type FilterCat = 'all' | 'favorites' | ToolCategory
@@ -24,7 +32,6 @@ const CATEGORY_ORDER: ToolCategory[] = ['convert', 'video', 'audio']
 const LAST_VIDEO_TOOL_KEY = 'ri1035_video_last_v1'
 
 const SPECIAL_COMPONENTS: Record<string, ComponentType> = {
-  'video-converter': VideoConverter,
   'stream-copy': StreamCopy,
   'extract-audio': ExtractAudio,
   'video-compress': VideoCompress,
@@ -49,23 +56,37 @@ const SPECIAL_COMPONENTS: Record<string, ComponentType> = {
   'video-to-gif': VideoToGif,
   'thumbnail-extract': ThumbnailExtract,
   'add-bgm': AddBgm,
+  'audio-denoise': AudioDenoiseTool,
+  'vocal-separation': VocalSeparationTool,
 }
 
 function loadLastVideoToolId(): string {
   try {
     const saved = localStorage.getItem(LAST_VIDEO_TOOL_KEY)
-    if (saved && saved !== 'gif-compress' && getToolById(saved)) return saved
+    if (saved && saved !== 'gif-compress' && resolveVideoWorkbench(saved)) return saved
   } catch {
     /* ignore */
   }
   return 'video-converter'
 }
 
-/** 持久化双栏音视频工作台（作为 /video 布局路由承载全部 52 项工具，切换工具不卸载侧栏、保留搜索与分类态） */
+interface FilteredWorkbenchItem {
+  wb: VideoWorkbenchMeta
+  matchedSubs: WorkbenchSubTool[]
+}
+
+/** 持久化精简双栏音视频工作台（11 个核心工作台 + 右侧功能框顶部子功能菜单，100% 兼容全部历史 52 路由） */
 export function VideoWorkbench() {
   const { id: paramId } = useParams<{ id: string }>()
+  const navigate = useNavigate()
   const resolvedId = paramId ?? loadLastVideoToolId()
-  const activeTool = getToolById(resolvedId)
+
+  const resolvedRoute = useMemo(() => resolveVideoWorkbench(resolvedId), [resolvedId])
+  const activeWorkbench = resolvedRoute?.workbench ?? null
+  const activeSubId = resolvedRoute?.subToolId ?? ''
+  const presetFormat = resolvedRoute?.presetFormat
+  const activeTool = activeSubId ? getToolById(activeSubId) : undefined
+  const activeSubMeta = activeWorkbench?.subTools.find((s) => s.id === activeSubId) ?? activeWorkbench?.subTools[0]
 
   const { favorites, toggleFavorite, isFavorite } = useFavorites()
   const sidebarCollapsed = useSidebarStore((s) => s.collapsed.video)
@@ -76,29 +97,43 @@ export function VideoWorkbench() {
   const [showErrors, setShowErrors] = useState(false)
 
   useEffect(() => {
-    if (!activeTool || activeTool.id === 'gif-compress') return
+    if (!activeSubId || resolvedId === 'gif-compress') return
     try {
-      localStorage.setItem(LAST_VIDEO_TOOL_KEY, activeTool.id)
+      localStorage.setItem(LAST_VIDEO_TOOL_KEY, activeSubId)
     } catch {
       /* ignore */
     }
-  }, [activeTool])
+  }, [activeSubId, resolvedId])
+
+  const isWorkbenchFav = (wb: VideoWorkbenchMeta) =>
+    isFavorite(wb.id) || wb.subTools.some((s) => favorites.includes(s.id))
 
   const grouped = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const matchQuery = (tool: ToolMeta) => {
-      if (!q) return true
-      return (
-        tool.name.toLowerCase().includes(q) ||
-        tool.nameEn.toLowerCase().includes(q) ||
-        tool.description.toLowerCase().includes(q) ||
-        tool.tags.some((tag) => tag.toLowerCase().includes(q))
+
+    const filterWb = (wb: VideoWorkbenchMeta): FilteredWorkbenchItem | null => {
+      if (!q) return { wb, matchedSubs: [] }
+      const wbHit =
+        wb.name.toLowerCase().includes(q) ||
+        wb.nameEn.toLowerCase().includes(q) ||
+        wb.description.toLowerCase().includes(q) ||
+        wb.tags.some((t) => t.toLowerCase().includes(q))
+      const matchedSubs = wb.subTools.filter(
+        (s) =>
+          s.label.toLowerCase().includes(q) ||
+          s.desc.toLowerCase().includes(q) ||
+          s.id.toLowerCase().includes(q) ||
+          (s.keywords?.some((k) => k.toLowerCase().includes(q)) ?? false),
       )
+      if (!wbHit && matchedSubs.length === 0) return null
+      return { wb, matchedSubs }
     }
 
     if (cat === 'favorites') {
-      const favTools = TOOLS.filter((t) => favorites.includes(t.id) && matchQuery(t))
-      return favTools.length > 0 ? [{ key: 'favorites', label: '我的收藏', items: favTools }] : []
+      const items = VIDEO_WORKBENCHES.filter((wb) => isFavorite(wb.id) || wb.subTools.some((s) => favorites.includes(s.id)))
+        .map(filterWb)
+        .filter((x): x is FilteredWorkbenchItem => Boolean(x))
+      return items.length > 0 ? [{ key: 'favorites', label: '我的收藏', items }] : []
     }
 
     const cats = cat === 'all' ? CATEGORY_ORDER : [cat]
@@ -106,18 +141,47 @@ export function VideoWorkbench() {
       .map((c) => ({
         key: c,
         label: CATEGORY_LABELS[c].zh,
-        items: TOOLS.filter((t) => t.category === c && matchQuery(t)),
+        items: VIDEO_WORKBENCHES.filter((wb) => wb.category === c)
+          .map(filterWb)
+          .filter((x): x is FilteredWorkbenchItem => Boolean(x)),
       }))
       .filter((g) => g.items.length > 0)
-  }, [cat, favorites, query])
+  }, [cat, favorites, isFavorite, query])
 
   // GIF 压缩统一由图片工坊的高速 gifsicle 引擎承接
   if (resolvedId === 'gif-compress') {
     return <Navigate to="/photo?mode=gif" replace />
   }
 
-  const activeFav = activeTool ? isFavorite(activeTool.id) : false
-  const SpecialComponent = activeTool ? SPECIAL_COMPONENTS[activeTool.id] : undefined
+  const activeFav = activeWorkbench ? isWorkbenchFav(activeWorkbench) : false
+  const SpecialComponent = activeSubId ? SPECIAL_COMPONENTS[activeSubId] : undefined
+
+  const renderActiveContent = () => {
+    if (!activeTool) {
+      return (
+        <div className="video-not-found">
+          <p>该工具正在准备中</p>
+        </div>
+      )
+    }
+    if (activeSubId === 'video-converter') {
+      return <VideoConverter key={`vc-${presetFormat ?? 'default'}`} defaultFormat={presetFormat} />
+    }
+    if (activeSubId === 'audio-converter') {
+      return <AudioConverter key={`ac-${presetFormat ?? 'default'}`} defaultFormat={presetFormat} />
+    }
+    if (activeTool.pageType === 'generic') {
+      return <GenericToolPage key={activeTool.id} forcedId={activeTool.id} />
+    }
+    if (SpecialComponent) {
+      return <SpecialComponent key={activeTool.id} />
+    }
+    return (
+      <div className="video-not-found">
+        <p>该工具正在准备中</p>
+      </div>
+    )
+  }
 
   return (
     <div className="ws-video video-scope">
@@ -130,7 +194,7 @@ export function VideoWorkbench() {
                 <input
                   type="text"
                   className="video-search-input"
-                  placeholder={`搜索 ${TOTAL_TOOLS} 个音视频工具…`}
+                  placeholder={`搜索 ${TOTAL_VIDEO_WORKBENCHES} 组音视频功能（如降噪 / 伴奏）…`}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
@@ -182,7 +246,7 @@ export function VideoWorkbench() {
           <nav className="video-sidebar-nav">
             {grouped.length === 0 ? (
               <p className="video-sidebar-empty">
-                {cat === 'favorites' ? '暂未收藏工具，点击星标即可收藏' : '未匹配到相关工具'}
+                {cat === 'favorites' ? '暂未收藏功能组，点击星标即可收藏' : '未匹配到相关功能'}
               </p>
             ) : (
               grouped.map((g) => (
@@ -191,28 +255,48 @@ export function VideoWorkbench() {
                     <span>{g.label}</span>
                     <span>{g.items.length}</span>
                   </span>
-                  {g.items.map((tool) => {
-                    const isActive = activeTool?.id === tool.id
-                    const fav = isFavorite(tool.id)
-                    const to = tool.id === 'gif-compress' ? '/photo?mode=gif' : `/video/tool/${tool.id}`
+                  {g.items.map(({ wb, matchedSubs }) => {
+                    const isActive = activeWorkbench?.id === wb.id
+                    const fav = isWorkbenchFav(wb)
+                    const targetSub = matchedSubs[0]?.id ?? wb.subTools[0].id
                     return (
-                      <div key={tool.id} className={`video-nav-row${isActive ? ' active' : ''}`}>
-                        <Link
-                          to={to}
-                          className="video-nav-link"
-                          aria-current={isActive ? 'page' : undefined}
-                        >
-                          <ToolIcon toolId={tool.id} category={tool.category} size={13} boxSize={24} />
-                          <span className="video-nav-link-text">{tool.name}</span>
-                        </Link>
-                        <button
-                          type="button"
-                          className={`video-fav-btn${fav ? ' is-fav' : ''}`}
-                          title={fav ? '取消收藏' : '加入收藏'}
-                          onClick={() => toggleFavorite(tool.id)}
-                        >
-                          <Star size={12} fill={fav ? '#f59e0b' : 'none'} />
-                        </button>
+                      <div key={wb.id} className="video-nav-entry">
+                        <div className={`video-nav-row${isActive ? ' active' : ''}`}>
+                          <Link
+                            to={`/video/tool/${targetSub}`}
+                            className="video-nav-link"
+                            aria-current={isActive ? 'page' : undefined}
+                          >
+                            <ToolIcon toolId={wb.id} category={wb.category} size={13} boxSize={24} />
+                            <span className="video-nav-link-text">{wb.name}</span>
+                            {wb.subTools.length > 1 && (
+                              <span className="video-nav-count" title={`内置 ${wb.subTools.length} 项子功能`}>
+                                {wb.subTools.length}
+                              </span>
+                            )}
+                          </Link>
+                          <button
+                            type="button"
+                            className={`video-fav-btn${fav ? ' is-fav' : ''}`}
+                            title={fav ? '取消收藏' : '加入收藏'}
+                            onClick={() => toggleFavorite(wb.id)}
+                          >
+                            <Star size={12} fill={fav ? '#f59e0b' : 'none'} />
+                          </button>
+                        </div>
+                        {query.trim() && matchedSubs.length > 0 && wb.subTools.length > 1 && (
+                          <div className="video-nav-subhits">
+                            {matchedSubs.map((sub) => (
+                              <Link
+                                key={sub.id}
+                                to={`/video/tool/${sub.id}`}
+                                className={`video-nav-subhit${activeSubId === sub.id ? ' is-active' : ''}`}
+                              >
+                                {sub.label}
+                              </Link>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )
                   })}
@@ -232,7 +316,7 @@ export function VideoWorkbench() {
         </aside>
 
         <main className="video-main">
-          {activeTool ? (
+          {activeWorkbench && activeTool ? (
             <>
               <header className="video-main-header">
                 <div className="video-main-title-wrap">
@@ -247,36 +331,52 @@ export function VideoWorkbench() {
                       <PanelLeftOpen size={15} />
                     </button>
                   )}
-                  <ToolIcon toolId={activeTool.id} category={activeTool.category} size={19} boxSize={40} />
+                  <ToolIcon toolId={activeWorkbench.id} category={activeWorkbench.category} size={19} boxSize={40} />
                   <div>
                     <div className="video-main-title-row">
-                      <h1 className="video-main-title">{activeTool.name}</h1>
-                      <span className="video-main-cat">{CATEGORY_LABELS[activeTool.category].zh}</span>
+                      <h1 className="video-main-title">{activeWorkbench.name}</h1>
+                      <span className="video-main-cat">{CATEGORY_LABELS[activeWorkbench.category].zh}</span>
                     </div>
-                    <p className="video-main-desc">{activeTool.description}</p>
+                    <p className="video-main-desc">{activeSubMeta?.desc || activeWorkbench.description}</p>
                   </div>
                 </div>
                 <button
                   type="button"
                   className="apple-btn apple-btn-secondary apple-btn-sm"
-                  onClick={() => toggleFavorite(activeTool.id)}
+                  onClick={() => toggleFavorite(activeWorkbench.id)}
                 >
                   <Star size={14} color={activeFav ? '#f59e0b' : undefined} fill={activeFav ? '#f59e0b' : 'none'} />
                   {activeFav ? '已收藏' : '收藏'}
                 </button>
               </header>
+
+              {/* 功能框专属子菜单：同类多项操作收口为一排清爽胶囊，不再撑爆左侧栏 */}
+              {activeWorkbench.subTools.length > 1 && (
+                <div className="video-subnav-bar" role="tablist" aria-label={`${activeWorkbench.name}功能切换`}>
+                  {activeWorkbench.subTools.map((sub) => {
+                    const isCurrent = sub.id === activeSubId
+                    return (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isCurrent}
+                        className={`video-subnav-item${isCurrent ? ' is-active' : ''}`}
+                        onClick={() => {
+                          if (!isCurrent) navigate(`/video/tool/${sub.id}`)
+                        }}
+                      >
+                        {sub.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+
               <div className="video-main-scroll">
                 <ActiveVideoToolContext.Provider value={activeTool}>
-                  <SubpageTransitionStage transitionKey={activeTool.id}>
-                    {activeTool.pageType === 'generic' ? (
-                      <GenericToolPage key={activeTool.id} forcedId={activeTool.id} />
-                    ) : SpecialComponent ? (
-                      <SpecialComponent key={activeTool.id} />
-                    ) : (
-                      <div className="video-not-found">
-                        <p>该工具正在准备中</p>
-                      </div>
-                    )}
+                  <SubpageTransitionStage transitionKey={activeSubId}>
+                    {renderActiveContent()}
                   </SubpageTransitionStage>
                 </ActiveVideoToolContext.Provider>
               </div>

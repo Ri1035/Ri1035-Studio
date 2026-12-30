@@ -359,6 +359,21 @@ export const TOOLS: ToolMeta[] = [
     description: '降低码率，减小体积', descriptionEn: 'Compress audio file size',
     category: 'audio', icon: '🗜️', tags: ['MP3', 'WAV', '体积压缩'], pageType: 'special',
   },
+  {
+    id: 'audio-converter', name: '音频格式转换', nameEn: 'Audio Converter',
+    description: 'MP3 / WAV / FLAC / OGG / AAC 任意音频与视频转音频', descriptionEn: 'Convert audio formats freely',
+    category: 'convert', icon: '🎵', tags: ['MP3', 'WAV', 'FLAC', 'OGG', 'AAC'], pageType: 'special',
+  },
+  {
+    id: 'audio-denoise', name: '音频降噪增强', nameEn: 'Audio Denoise',
+    description: '极速频谱降噪（0 MB）与 DeepFilterNet3 AI 48kHz 深度人声降噪', descriptionEn: 'Spectral & DeepFilterNet3 AI speech enhancement',
+    category: 'audio', icon: '🎙️', tags: ['降噪', '去底噪', '人声增强', 'DeepFilterNet3', 'AI'], pageType: 'special',
+  },
+  {
+    id: 'vocal-separation', name: '人声与伴奏分离', nameEn: 'Vocal Separation',
+    description: '纯本地 UVR Kim_Vocal_2 AI 双轨提取纯净人声与纯伴奏', descriptionEn: 'Separate vocals and instrumental locally',
+    category: 'audio', icon: '🎤', tags: ['人声提取', '去人声', '伴奏', 'UVR', 'MDX-Net', 'AI'], pageType: 'special',
+  },
 ]
 
 export function getToolById(id: string): ToolMeta | undefined {

@@ -302,7 +302,7 @@ export function StudioShell({ children, onPrefetchRoute, isRouting = false }: St
               type="button"
               className="sk-tool-pill sk-cmd-trigger"
               onClick={() => setCommandOpen(true)}
-              title="快速检索全站 91 个本地工具（快捷键 Ctrl+K）"
+              title="快速检索全站本地工具（快捷键 Ctrl+K）"
               aria-label="全局快速检索（Ctrl+K）"
             >
               <Search size={13} />

@@ -3,10 +3,12 @@
  * 统一纳管：
  *  1) AI 2× 超分去噪（2.30 MB · WebGPU 优先 / WASM 回退 · R2 桶 A）
  *  2) IS-Net 复杂背景抠图（42.4 MB · WASM SIMD · R2 桶 A，矢量/图标/图片批处理三处共用）
- *  3) LaMa 精细消除（208 MB · 多核 WASM SIMD · R2 桶 B + HF 镜像，M2 框选消除接入）
+ *  3) LaMa 精细消除（198 MB · 多核 WASM SIMD · R2 桶 B，框选消除按需接入）
+ *  4) DeepFilterNet3 人声降噪（32.6 MB · WASM SIMD · R2 桶 A，48kHz 全频带播客级降噪）
+ *  5) UVR MDX-Net 人声/伴奏分离（63.7 MB · WebGPU/WASM SIMD · R2 桶 A，高质量干声与纯伴奏提取）
  */
 
-export type AiModelId = 'upscale' | 'matte' | 'lama'
+export type AiModelId = 'upscale' | 'matte' | 'lama' | 'denoise' | 'vocal-sep'
 
 export interface AiModelDescriptor {
   id: AiModelId
@@ -69,6 +71,32 @@ export const AI_MODELS: readonly AiModelDescriptor[] = [
     cacheName: 'koka-eraser-model-v1',
     cacheUrl: '/__model__/lama_fp32.onnx',
     downloadUrl: `${AI_R2_ERASER_ROOT}lama_fp32.onnx`,
+    contentType: 'application/octet-stream',
+  },
+  {
+    id: 'denoise',
+    name: 'DeepFilterNet3 人声降噪',
+    sizeLabel: '32.6 MB',
+    bytesEstimate: 34_135_648,
+    license: 'MIT / Apache-2.0',
+    backendHint: 'Rust WASM SIMD · 48kHz 全频带',
+    scope: '音频降噪增强（默认频谱降噪零下载）',
+    cacheName: 'vk-ai-models-v1',
+    cacheUrl: `${AI_R2_VECTOR_ROOT}ai-audio/v1/deepfilternet3-simd.wasm`,
+    downloadUrl: `${AI_R2_VECTOR_ROOT}ai-audio/v1/deepfilternet3-simd.wasm`,
+    contentType: 'application/wasm',
+  },
+  {
+    id: 'vocal-sep',
+    name: 'UVR MDX-Net 人声伴奏分离',
+    sizeLabel: '63.7 MB',
+    bytesEstimate: 66_759_214,
+    license: 'MIT',
+    backendHint: 'ONNX Runtime 1.22 · WebGPU 优先 / WASM 回退',
+    scope: '音频提取与分离（提取纯净人声 & 纯伴奏）',
+    cacheName: 'vk-ai-models-v1',
+    cacheUrl: `${AI_R2_VECTOR_ROOT}ai-audio/v1/Kim_Vocal_2.onnx`,
+    downloadUrl: `${AI_R2_VECTOR_ROOT}ai-audio/v1/Kim_Vocal_2.onnx`,
     contentType: 'application/octet-stream',
   },
 ] as const

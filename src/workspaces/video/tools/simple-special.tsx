@@ -11,11 +11,11 @@ import { useI18n } from '../i18n'
 import { QUALITY_OPTIONS } from '../../../engines/video/lib/ffmpegCommands'
 
 /* ========== 视频格式转换 ========== */
-export function VideoConverter() {
+export function VideoConverter({ defaultFormat = 'mp4' }: { defaultFormat?: string }) {
   const tool = getToolById('video-converter')!
   const { t } = useI18n()
   const [file, setFile] = useState<File | null>(null)
-  const [format, setFormat] = useState('mp4')
+  const [format, setFormat] = useState(defaultFormat || 'mp4')
   const [qualityCrf, setQualityCrf] = useState('23')
   const { processing, result, process, reset, ResultView, ProgressView, ErrorView } = useToolProcessor()
 
@@ -181,29 +181,35 @@ export function StreamCopy() {
   )
 }
 
-/* ========== 提取音频 ========== */
+/* ========== 提取音频（支持可选区间截取） ========== */
 export function ExtractAudio() {
   const tool = getToolById('extract-audio')!
   const { t } = useI18n()
   const [file, setFile] = useState<File | null>(null)
   const [format, setFormat] = useState('mp3')
   const [quality, setQuality] = useState('192k')
+  const [startTime, setStartTime] = useState('')
+  const [endTime, setEndTime] = useState('')
   const { processing, result, process, reset, ResultView, ProgressView, ErrorView } = useToolProcessor()
 
   const handleStart = () => {
     if (!file) return
     const inputName = `input_${Date.now()}.${file.name.split('.').pop() || 'mp4'}`
+    const trimHead = startTime.trim() ? ['-ss', startTime.trim()] : []
+    const trimTail = endTime.trim() ? ['-to', endTime.trim()] : []
+    const useNative = !trimHead.length && !trimTail.length && format === 'ogg' ? 'ogg' : undefined
     process({
       outputExt: format,
       inputFiles: [{ name: inputName, file }],
-      native: format === 'ogg' ? 'ogg' : undefined,
+      native: useNative,
       buildArgs: (inp, out) => {
-        if (format === 'mp3') return ['-i', inp[0], '-vn', '-acodec', 'libmp3lame', '-b:a', quality, out]
-        if (format === 'wav') return ['-i', inp[0], '-vn', '-acodec', 'pcm_s16le', out]
-        if (format === 'aac') return ['-i', inp[0], '-vn', '-acodec', 'aac', '-b:a', quality, out]
-        if (format === 'ogg') return ['-i', inp[0], '-vn', '-acodec', 'libvorbis', '-b:a', '128k', out]
-        if (format === 'flac') return ['-i', inp[0], '-vn', '-acodec', 'flac', out]
-        return ['-i', inp[0], '-vn', '-acodec', 'libmp3lame', '-b:a', quality, out]
+        const base = [...trimHead, '-i', inp[0], ...trimTail, '-vn']
+        if (format === 'mp3') return [...base, '-acodec', 'libmp3lame', '-b:a', quality, out]
+        if (format === 'wav') return [...base, '-acodec', 'pcm_s16le', out]
+        if (format === 'aac') return [...base, '-acodec', 'aac', '-b:a', quality, out]
+        if (format === 'ogg') return [...base, '-acodec', 'libvorbis', '-b:a', '128k', out]
+        if (format === 'flac') return [...base, '-acodec', 'flac', out]
+        return [...base, '-acodec', 'libmp3lame', '-b:a', quality, out]
       },
     })
   }
@@ -214,7 +220,7 @@ export function ExtractAudio() {
       {!result && (
         <>
           <FileUpload
-            accept="video/*"
+            accept="video/*,audio/*"
             selectedFiles={file ? [file] : []}
             onFilesSelected={(f) => {
               setFile(f[0])
@@ -246,6 +252,26 @@ export function ExtractAudio() {
                   </select>
                 </div>
               )}
+              <div>
+                <label className="label">开始时间（可选，如 00:00:05 或 5）</label>
+                <input
+                  type="text"
+                  className="input"
+                  placeholder="留空从片头开始"
+                  value={startTime}
+                  onChange={(e) => setStartTime(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label">结束时间（可选，如 00:01:30 或 90）</label>
+                <input
+                  type="text"
+                  className="input"
+                  placeholder="留空提取至片尾"
+                  value={endTime}
+                  onChange={(e) => setEndTime(e.target.value)}
+                />
+              </div>
               <div className="sm:col-span-2 mt-2 flex gap-3">
                 <button type="button" onClick={handleStart} disabled={processing} className="btn-primary flex-1">
                   {t('start')}
@@ -254,6 +280,8 @@ export function ExtractAudio() {
                   type="button"
                   onClick={() => {
                     setFile(null)
+                    setStartTime('')
+                    setEndTime('')
                     reset()
                   }}
                   className="btn-secondary"

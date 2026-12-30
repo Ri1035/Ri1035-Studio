@@ -58,7 +58,7 @@ const SHORTCUT_GROUPS: ReadonlyArray<{
   {
     group: '全站导航与窗口',
     items: [
-      { keys: ['Ctrl', 'K'], label: '打开全局 91 工具速搜与最近使用' },
+      { keys: ['Ctrl', 'K'], label: '打开全局工具速搜与最近使用' },
       { keys: ['Ctrl', 'B'], label: '收起 / 展开当前工坊左侧导航栏' },
       { keys: ['['], label: '非输入状态下快速切换侧栏收起' },
       { keys: ['?'], label: '打开本快捷键速查面板' },
@@ -83,6 +83,12 @@ function fmtSize(bytes: number): string {
   return `${Math.round(bytes / 1024)} KB`
 }
 
+function createInitialStatuses(): Record<AiModelId, AiModelStatus> {
+  return Object.fromEntries(
+    AI_MODELS.map((m) => [m.id, { id: m.id, cached: false, cachedBytes: 0 }]),
+  ) as Record<AiModelId, AiModelStatus>
+}
+
 export function AiModelCenterModal({
   open,
   activeTab,
@@ -96,11 +102,7 @@ export function AiModelCenterModal({
   const swStatus = usePwaStore((s) => s.swStatus)
   const triggerInstall = usePwaStore((s) => s.triggerInstall)
 
-  const [statuses, setStatuses] = useState<Record<AiModelId, AiModelStatus>>({
-    upscale: { id: 'upscale', cached: false, cachedBytes: 0 },
-    matte: { id: 'matte', cached: false, cachedBytes: 0 },
-    lama: { id: 'lama', cached: false, cachedBytes: 0 },
-  })
+  const [statuses, setStatuses] = useState<Record<AiModelId, AiModelStatus>>(createInitialStatuses)
   const [hasWebGpu, setHasWebGpu] = useState<boolean | null>(null)
   const [busyId, setBusyId] = useState<AiModelId | 'all' | null>(null)
   const [progressMap, setProgressMap] = useState<Partial<Record<AiModelId, number>>>({})
@@ -108,11 +110,7 @@ export function AiModelCenterModal({
 
   const refresh = useCallback(async () => {
     const [list, gpu] = await Promise.all([inspectAllAiModels(), probeWebGpu()])
-    const next: Record<AiModelId, AiModelStatus> = {
-      upscale: { id: 'upscale', cached: false, cachedBytes: 0 },
-      matte: { id: 'matte', cached: false, cachedBytes: 0 },
-      lama: { id: 'lama', cached: false, cachedBytes: 0 },
-    }
+    const next = createInitialStatuses()
     for (const item of list) next[item.id] = item
     setStatuses(next)
     setHasWebGpu(gpu)
@@ -123,11 +121,7 @@ export function AiModelCenterModal({
     let active = true
     void Promise.all([inspectAllAiModels(), probeWebGpu()]).then(([list, gpu]) => {
       if (!active) return
-      const next: Record<AiModelId, AiModelStatus> = {
-        upscale: { id: 'upscale', cached: false, cachedBytes: 0 },
-        matte: { id: 'matte', cached: false, cachedBytes: 0 },
-        lama: { id: 'lama', cached: false, cachedBytes: 0 },
-      }
+      const next = createInitialStatuses()
       for (const item of list) next[item.id] = item
       setStatuses(next)
       setHasWebGpu(gpu)

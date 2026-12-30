@@ -3,10 +3,10 @@ import { generateFFmpegArgs } from '../engines/video/lib/ffmpegCommands'
 import { TOOLS } from '../engines/video/data/tools'
 
 describe('音视频工具注册表与命令生成', () => {
-  it('注册表包含 52 个工具且无重复 ID', () => {
-    expect(TOOLS.length).toBe(52)
+  it('注册表包含全部 55 个工具（原 52 + 万能音频转换/音频降噪/人声分离）且无重复 ID', () => {
+    expect(TOOLS.length).toBe(55)
     const ids = new Set(TOOLS.map((t) => t.id))
-    expect(ids.size).toBe(52)
+    expect(ids.size).toBe(55)
   })
 
   it('0.25x 慢放正确串联双 atempo=0.5 且无强制音轨流报错', () => {
