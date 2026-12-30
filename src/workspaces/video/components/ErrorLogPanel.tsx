@@ -19,7 +19,7 @@ export default function ErrorLogPanel({ onClose }: Props) {
   const handleExport = () => {
     const data = exportErrorLogs()
     const blob = new Blob([data], { type: 'application/json' })
-    downloadBlob(blob, `koka-studio-error-logs-${Date.now()}.json`)
+    downloadBlob(blob, `ri1035-studio-error-logs-${Date.now()}.json`)
   }
 
   const formatTime = (ts: number) => new Date(ts).toLocaleString('zh-CN')

@@ -2,11 +2,9 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import {
   Compass,
-  Cpu,
   Eraser,
   Film,
   Image as ImageIcon,
-  Info,
   LayoutGrid,
   Monitor,
   Moon,
@@ -17,7 +15,6 @@ import {
 import { inspectAllAiModels } from '../engines/ai/modelHub'
 import { useThemeStore } from '../shared/themeStore'
 import { APP_NAME, APP_VERSION } from '../version'
-import { AboutModal } from './AboutModal'
 import { AiModelCenterModal } from './AiModelCenterModal'
 
 type StudioId = 'vector' | 'photo' | 'eraser' | 'collage' | 'video' | 'tools' | 'home'
@@ -52,9 +49,8 @@ function resolveStudioId(pathname: string): StudioId {
 export function StudioShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   const active = resolveStudioId(pathname)
-  const { preference, cyclePreference, syncSystem } = useThemeStore()
-  const [modelHubOpen, setModelHubOpen] = useState(false)
-  const [aboutOpen, setAboutOpen] = useState(false)
+  const { preference, syncSystem } = useThemeStore()
+  const [controlCenterOpen, setControlCenterOpen] = useState(false)
   const [cachedModelCount, setCachedModelCount] = useState(0)
 
   const refreshModelCount = useCallback(async () => {
@@ -133,35 +129,16 @@ export function StudioShell({ children }: { children: ReactNode }) {
 
             <button
               type="button"
-              className="sk-tool-pill"
-              onClick={() => setModelHubOpen(true)}
-              title="管理本地按需外挂模型缓存"
+              className={`sk-tool-pill${controlCenterOpen ? ' is-active' : ''}`}
+              onClick={() => setControlCenterOpen(true)}
+              title={`模型与外观中心（当前主题：${themeLabel} · 已缓存 ${cachedModelCount} 套模型）`}
+              aria-label={`模型与外观中心（当前主题：${themeLabel}）`}
             >
               <span className={`sk-dot ${cachedModelCount > 0 ? 'ok' : 'accent'}`} />
-              <Cpu size={13} />
+              <ThemeIcon size={13} />
               <span className="sk-tool-pill-label">
-                模型中心{cachedModelCount > 0 ? ` (${cachedModelCount})` : ''}
+                模型与外观{cachedModelCount > 0 ? ` (${cachedModelCount})` : ''}
               </span>
-            </button>
-
-            <button
-              type="button"
-              className="sk-tool-pill is-icon"
-              onClick={cyclePreference}
-              title={`外观主题：${themeLabel}（点击切换 自动 / 浅色 / 深色）`}
-              aria-label={`外观主题：${themeLabel}`}
-            >
-              <ThemeIcon size={14} />
-            </button>
-
-            <button
-              type="button"
-              className="sk-tool-pill is-icon"
-              onClick={() => setAboutOpen(true)}
-              title={`关于 ${APP_NAME}`}
-              aria-label={`关于 ${APP_NAME}`}
-            >
-              <Info size={14} />
             </button>
           </div>
         </div>
@@ -170,11 +147,10 @@ export function StudioShell({ children }: { children: ReactNode }) {
       <main className="sk-main">{children}</main>
 
       <AiModelCenterModal
-        open={modelHubOpen}
-        onClose={() => setModelHubOpen(false)}
+        open={controlCenterOpen}
+        onClose={() => setControlCenterOpen(false)}
         onChanged={() => void refreshModelCount()}
       />
-      <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </div>
   )
 }

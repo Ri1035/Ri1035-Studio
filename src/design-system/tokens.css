@@ -3,6 +3,23 @@
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities);
 
+/* 让 Tailwind v4 的 dark: 变体跟随顶栏手动切换的 [data-theme="dark"] */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* 映射晴空蓝品牌色阶，保障音视频等子工具的 bg-brand-* / text-brand-* 完整生效 */
+@theme {
+  --color-brand-50: #eef7fe;
+  --color-brand-100: #d9eefc;
+  --color-brand-200: #b1e0f6;
+  --color-brand-300: #7cc5f2;
+  --color-brand-400: #49a9f5;
+  --color-brand-500: #2192eb;
+  --color-brand-600: #177fd1;
+  --color-brand-700: #1467ab;
+  --color-brand-800: #14548a;
+  --color-brand-900: #154570;
+}
+
 /* ============================================================================
  * Ri1035-Studio 统一设计令牌（晴蓝樱粉四色美学 · 亮/暗双色语义变量）
  * 主色板：#B1E0F6（晴空浅蓝） · #2192EB（清透主蓝） · #FAC1D7（樱花柔粉） · #FF7B95（珊瑚亮粉）

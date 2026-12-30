@@ -118,12 +118,12 @@ export function ThumbnailExtract() {
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5">
             {results.map((r, i) => (
               <div key={i} className="relative group">
-                <img src={r.url} alt={r.name} className="w-full rounded-xl object-cover aspect-video bg-gray-100" />
+                <img src={r.url} alt={r.name} className="w-full rounded-xl object-cover aspect-video bg-gray-100 dark:bg-slate-800" />
                 <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity rounded-xl flex items-center justify-center gap-2">
                   <button
                     type="button"
                     onClick={() => downloadBlob(r.blob, r.name)}
-                    className="inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-xs font-medium text-gray-900"
+                    className="inline-flex items-center gap-1 rounded-full bg-white/90 dark:bg-slate-900/90 px-2.5 py-1 text-xs font-medium text-gray-900 dark:text-slate-100"
                   >
                     <Download size={12} /> 下载
                   </button>
@@ -133,7 +133,7 @@ export function ThumbnailExtract() {
                       sendFile('collage', blobToTransferFile(r.blob, r.name), '视频抽帧')
                       navigate('/collage')
                     }}
-                    className="inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-xs font-medium text-gray-900"
+                    className="inline-flex items-center gap-1 rounded-full bg-white/90 dark:bg-slate-900/90 px-2.5 py-1 text-xs font-medium text-gray-900 dark:text-slate-100"
                   >
                     <LayoutGrid size={12} /> 拼图
                   </button>

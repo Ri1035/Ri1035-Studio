@@ -1,6 +1,66 @@
 /* ============================================================================
- * Ri1035-Studio 个人主页与产品介绍页（Sketch 官网营销展示美学 · 亮/暗双模式）
+ * Ri1035-Studio 个人主页与产品介绍页（Sketch 官网营销美学 · 对称栅格 + 丝滑动效）
  * ============================================================================ */
+
+@keyframes homeGlowFloat {
+  0%,
+  100% {
+    transform: translateX(-50%) translateY(0) scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: translateX(-48%) translateY(-10px) scale(1.05);
+    opacity: 1;
+  }
+}
+
+@keyframes homeHeroIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes homeCurveDraw {
+  from {
+    stroke-dashoffset: 380;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes homeHandlePulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.95;
+  }
+  50% {
+    transform: scale(1.3);
+    opacity: 0.65;
+  }
+}
+
+@keyframes homeChipBob {
+  0%,
+  100% {
+    transform: translateX(-50%) translateY(0);
+  }
+  50% {
+    transform: translateX(-50%) translateY(-3px);
+  }
+}
+
+@keyframes homeDashFlow {
+  to {
+    stroke-dashoffset: -44;
+  }
+}
 
 .ws-home {
   flex: 1;
@@ -15,10 +75,27 @@
 .ws-home-inner {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 52px 24px 64px;
+  padding: 48px 24px 64px;
   display: flex;
   flex-direction: column;
-  gap: 76px;
+  gap: 72px;
+}
+
+/* ── 入场与滚动显现动效 ── */
+.ws-hero-enter {
+  animation: homeHeroIn 0.58s cubic-bezier(0.22, 1, 0.36, 1) var(--enter-delay, 0ms) both;
+}
+
+.ws-reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1) var(--stagger, 0ms),
+    transform 0.52s cubic-bezier(0.22, 1, 0.36, 1) var(--stagger, 0ms);
+}
+
+.ws-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 /* ── Hero 展示区 ── */
@@ -28,7 +105,7 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 20px;
+  gap: 18px;
 }
 
 .ws-home-glow {
@@ -36,37 +113,38 @@
   top: -86px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(820px, 96vw);
-  height: 340px;
+  width: min(860px, 96vw);
+  height: 350px;
   border-radius: 999px;
   background: radial-gradient(
-      circle at 30% 42%,
-      rgba(177, 224, 246, 0.56) 0%,
-      rgba(33, 146, 235, 0.16) 44%,
+      circle at 28% 42%,
+      rgba(177, 224, 246, 0.6) 0%,
+      rgba(33, 146, 235, 0.18) 44%,
       transparent 72%
     ),
     radial-gradient(
       circle at 72% 46%,
-      rgba(250, 193, 215, 0.54) 0%,
-      rgba(255, 123, 149, 0.18) 44%,
+      rgba(250, 193, 215, 0.58) 0%,
+      rgba(255, 123, 149, 0.2) 44%,
       transparent 72%
     );
-  filter: blur(26px);
+  filter: blur(28px);
   pointer-events: none;
   z-index: 0;
+  animation: homeGlowFloat 11s ease-in-out infinite;
 }
 
 :root[data-theme='dark'] .ws-home-glow {
   background: radial-gradient(
-      circle at 30% 42%,
-      rgba(33, 146, 235, 0.34) 0%,
-      rgba(177, 224, 246, 0.1) 44%,
+      circle at 28% 42%,
+      rgba(33, 146, 235, 0.36) 0%,
+      rgba(177, 224, 246, 0.12) 44%,
       transparent 72%
     ),
     radial-gradient(
       circle at 72% 46%,
-      rgba(255, 123, 149, 0.28) 0%,
-      rgba(250, 193, 215, 0.08) 44%,
+      rgba(255, 123, 149, 0.3) 0%,
+      rgba(250, 193, 215, 0.1) 44%,
       transparent 72%
     );
 }
@@ -116,7 +194,7 @@
 
 .ws-home-sub {
   margin: 0;
-  max-width: 660px;
+  max-width: 650px;
   font-size: 15.5px;
   line-height: 1.72;
   color: var(--sk-text-2);
@@ -145,12 +223,22 @@
   font-weight: 600;
   box-shadow: 0 8px 24px rgba(33, 146, 235, 0.28), 0 4px 14px rgba(255, 123, 149, 0.18),
     inset 0 1px 0 rgba(255, 255, 255, 0.26);
-  transition: transform 0.14s ease, filter 0.14s ease;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease, box-shadow 0.18s ease;
 }
 
 .ws-home-btn-primary:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.04);
+  transform: translateY(-2px);
+  filter: brightness(1.05);
+  box-shadow: 0 12px 28px rgba(33, 146, 235, 0.34), 0 6px 18px rgba(255, 123, 149, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.ws-home-btn-primary svg {
+  transition: transform 0.18s ease;
+}
+
+.ws-home-btn-primary:hover svg {
+  transform: translateX(3px);
 }
 
 .ws-home-btn-ghost {
@@ -167,24 +255,30 @@
   font-size: 14px;
   font-weight: 600;
   box-shadow: var(--sk-shadow-xs);
-  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.14s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.18s ease;
 }
 
 .ws-home-btn-ghost:hover {
   background: var(--sk-surface-2);
-  transform: translateY(-1px);
+  border-color: var(--sk-accent);
+  transform: translateY(-2px);
 }
 
 /* ── 拟真工作台微缩窗口展示框 ── */
 .ws-home-showcase {
   width: 100%;
-  margin-top: 18px;
+  margin-top: 16px;
   border-radius: 18px;
   background: var(--sk-surface);
   border: 1px solid var(--sk-border-strong);
   box-shadow: var(--sk-shadow-lg);
   overflow: hidden;
   text-align: left;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+}
+
+.ws-home-showcase:hover {
+  transform: translateY(-3px);
 }
 
 .ws-mock-chrome {
@@ -206,7 +300,6 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--sk-border-strong);
 }
 
 .ws-mock-lights span:nth-child(1) {
@@ -311,6 +404,26 @@
   height: auto;
 }
 
+.ws-mock-dash-frame {
+  animation: homeDashFlow 14s linear infinite;
+}
+
+.ws-mock-curve {
+  stroke-dasharray: 380;
+  stroke-dashoffset: 0;
+  animation: homeCurveDraw 1.5s cubic-bezier(0.22, 1, 0.36, 1) 0.25s both;
+}
+
+.ws-mock-handle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: homeHandlePulse 3.2s ease-in-out infinite;
+}
+
+.ws-mock-handle.is-delay {
+  animation-delay: 1.6s;
+}
+
 .ws-mock-floating-chip {
   position: absolute;
   bottom: 14px;
@@ -325,6 +438,7 @@
   font-weight: 600;
   color: var(--sk-text-2);
   white-space: nowrap;
+  animation: homeChipBob 4.2s ease-in-out infinite;
 }
 
 .ws-mock-inspector {
@@ -379,6 +493,11 @@
   height: 22px;
   border-radius: 6px;
   border: 1px solid var(--sk-border-strong);
+  transition: transform 0.16s ease;
+}
+
+.ws-mock-swatches span:hover {
+  transform: scale(1.12);
 }
 
 .ws-mock-action {
@@ -429,37 +548,65 @@
   line-height: 1.65;
 }
 
-/* ── 四大核心亮点卡片 ── */
+/* ── 四大核心亮点卡片（4 列等高对称） ── */
 .ws-home-pillars {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  gap: 16px;
 }
 
 .ws-pillar-card {
-  padding: 20px;
-  border-radius: var(--sk-r-lg);
+  position: relative;
+  overflow: hidden;
+  padding: 22px 20px;
+  border-radius: var(--sk-r-xl);
   background: var(--sk-surface);
   border: 1px solid var(--sk-border);
   box-shadow: var(--sk-shadow-xs);
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 10px;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.ws-pillar-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: var(--sk-brand-grad);
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.ws-pillar-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--sk-border-strong);
+  box-shadow: var(--sk-shadow-md);
+}
+
+.ws-pillar-card:hover::before {
+  opacity: 1;
 }
 
 .ws-pillar-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
   background: var(--sk-pastel-grad);
   border: 1px solid var(--sk-border);
   color: var(--sk-accent);
   display: grid;
   place-items: center;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ws-pillar-card:nth-child(even) .ws-pillar-icon {
   color: var(--sk-pink);
+}
+
+.ws-pillar-card:hover .ws-pillar-icon {
+  transform: scale(1.08) rotate(-3deg);
 }
 
 .ws-pillar-card h3 {
@@ -471,18 +618,21 @@
 .ws-pillar-card p {
   margin: 0;
   font-size: 12.5px;
-  line-height: 1.65;
+  line-height: 1.68;
   color: var(--sk-text-2);
 }
 
-/* ── Bento 六大工坊矩阵 ── */
+/* ── 六大工坊等高对称矩阵（严格 3 × 2 零缺口） ── */
 .ws-bento-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 18px;
+  align-items: stretch;
 }
 
 .ws-bento-card {
+  position: relative;
+  overflow: hidden;
   padding: 22px;
   border-radius: var(--sk-r-xl);
   background: var(--sk-surface);
@@ -491,37 +641,51 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+  height: 100%;
+  transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ws-bento-card::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--sk-brand-grad);
+  opacity: 0;
+  transition: opacity 0.22s ease;
 }
 
 .ws-bento-card:hover {
   border-color: var(--sk-border-strong);
   box-shadow: var(--sk-shadow-md);
-  transform: translateY(-2px);
+  transform: translateY(-4px);
 }
 
-.ws-bento-card.is-featured {
-  grid-column: span 2;
+.ws-bento-card:hover::after {
+  opacity: 1;
+}
+
+.ws-bento-card.is-primary {
   background: linear-gradient(
-    135deg,
-    var(--sk-surface) 44%,
+    145deg,
+    var(--sk-surface) 38%,
     rgba(177, 224, 246, 0.24) 76%,
     rgba(250, 193, 215, 0.26) 100%
   );
   border-color: var(--sk-accent-ring);
 }
 
-:root[data-theme='dark'] .ws-bento-card.is-featured {
-  background: linear-gradient(
-    135deg,
-    var(--sk-surface) 46%,
-    rgba(33, 146, 235, 0.18) 78%,
-    rgba(255, 123, 149, 0.16) 100%
-  );
+.ws-bento-card.is-primary::after {
+  opacity: 0.9;
 }
 
-.ws-bento-card.is-planned {
-  opacity: 0.86;
+:root[data-theme='dark'] .ws-bento-card.is-primary {
+  background: linear-gradient(
+    145deg,
+    var(--sk-surface) 40%,
+    rgba(33, 146, 235, 0.18) 76%,
+    rgba(255, 123, 149, 0.16) 100%
+  );
 }
 
 .ws-bento-top {
@@ -532,14 +696,31 @@
 }
 
 .ws-bento-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 11px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
   background: var(--sk-surface-2);
   border: 1px solid var(--sk-border);
   color: var(--sk-accent);
   display: grid;
   place-items: center;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.22s ease;
+}
+
+.ws-bento-card.tone-pink .ws-bento-icon {
+  color: var(--sk-pink);
+  background: var(--sk-pink-soft);
+  border-color: transparent;
+}
+
+.ws-bento-card.tone-blue .ws-bento-icon {
+  color: var(--sk-accent);
+  background: var(--sk-blue-soft);
+  border-color: transparent;
+}
+
+.ws-bento-card:hover .ws-bento-icon {
+  transform: scale(1.08) rotate(-3deg);
 }
 
 .ws-bento-badge {
@@ -553,6 +734,7 @@
   font-size: 11px;
   font-weight: 600;
   color: var(--sk-text-2);
+  white-space: nowrap;
 }
 
 .ws-bento-badge i {
@@ -572,9 +754,19 @@
   background: var(--sk-ok);
 }
 
+.ws-bento-badge.is-primary {
+  background: var(--sk-pastel-grad);
+  border-color: var(--sk-pink-ring);
+  color: var(--sk-pink-text);
+}
+
+.ws-bento-badge.is-primary i {
+  background: var(--sk-pink);
+}
+
 .ws-bento-card h3 {
   margin: 0;
-  font-size: 17px;
+  font-size: 16.5px;
   font-weight: 700;
   letter-spacing: -0.015em;
 }
@@ -582,8 +774,13 @@
 .ws-bento-card p {
   margin: 0;
   font-size: 13px;
-  line-height: 1.65;
+  line-height: 1.66;
   color: var(--sk-text-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 64px;
 }
 
 .ws-bento-chips {
@@ -601,17 +798,19 @@
   font-size: 11.5px;
   font-weight: 500;
   color: var(--sk-text-2);
-  transition: border-color 0.14s ease, color 0.14s ease;
+  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
 }
 
 .ws-bento-chip:hover {
   border-color: var(--sk-accent);
   color: var(--sk-accent);
+  background: var(--sk-surface);
 }
 
 .ws-bento-foot {
   margin-top: auto;
-  padding-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--sk-divider);
 }
 
 .ws-bento-enter {
@@ -623,25 +822,39 @@
   color: var(--sk-accent);
 }
 
-.ws-bento-enter:hover {
-  text-decoration: underline;
+.ws-bento-enter svg {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* ── 外挂模型卡片 ── */
+.ws-bento-card:hover .ws-bento-enter svg {
+  transform: translateX(4px);
+}
+
+/* ── 外挂模型卡片（3 列等高对称） ── */
 .ws-model-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  gap: 16px;
+  align-items: stretch;
 }
 
 .ws-model-overview-card {
-  padding: 18px 20px;
-  border-radius: var(--sk-r-lg);
+  padding: 20px;
+  border-radius: var(--sk-r-xl);
   background: var(--sk-surface);
   border: 1px solid var(--sk-border);
+  box-shadow: var(--sk-shadow-xs);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
+  height: 100%;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ws-model-overview-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--sk-border-strong);
+  box-shadow: var(--sk-shadow-md);
 }
 
 .ws-model-overview-head {
@@ -663,6 +876,7 @@
   color: var(--sk-pink-text);
   font-size: 11.5px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .ws-model-overview-meta {
@@ -674,13 +888,41 @@
 }
 
 .ws-model-overview-scope {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--sk-divider);
   font-size: 12px;
   color: var(--sk-text-3);
 }
 
-/* ── 创作者个人名片区 ── */
+.ws-r2-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--sk-r-lg);
+  background: var(--sk-pastel-grad);
+  border: 1px solid var(--sk-border-strong);
+  font-size: 12.5px;
+  color: var(--sk-text-2);
+}
+
+.ws-r2-strip strong {
+  color: var(--sk-text);
+}
+
+.ws-r2-strip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--sk-accent);
+  box-shadow: 0 0 0 4px var(--sk-accent-soft);
+}
+
+/* ── 创作者个人名片区（克制优雅，仅留 GitHub 图标入口） ── */
 .ws-author-card {
-  padding: 30px 32px;
+  padding: 28px 32px;
   border-radius: 22px;
   background: var(--sk-surface);
   border: 1px solid var(--sk-border-strong);
@@ -689,6 +931,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 28px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ws-author-card:hover {
+  box-shadow: var(--sk-shadow-md);
 }
 
 .ws-author-left {
@@ -708,6 +955,11 @@
   display: grid;
   place-items: center;
   box-shadow: var(--sk-shadow-xs);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ws-author-card:hover .ws-author-avatar {
+  transform: scale(1.04) rotate(-2deg);
 }
 
 .ws-author-avatar img {
@@ -732,9 +984,9 @@
 
 .ws-author-info p {
   margin: 0;
-  max-width: 560px;
+  max-width: 580px;
   font-size: 13.5px;
-  line-height: 1.7;
+  line-height: 1.72;
   color: var(--sk-text-2);
 }
 
@@ -757,9 +1009,30 @@
 
 .ws-author-actions {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  align-items: center;
+  justify-content: center;
   flex: none;
+}
+
+.ws-github-icon-btn {
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  background: var(--sk-pastel-grad);
+  border: 1px solid var(--sk-border-strong);
+  color: var(--sk-text);
+  display: grid;
+  place-items: center;
+  box-shadow: var(--sk-shadow-xs);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease,
+    color 0.2s ease;
+}
+
+.ws-github-icon-btn:hover {
+  transform: translateY(-3px) scale(1.05);
+  border-color: var(--sk-accent);
+  color: var(--sk-accent);
+  box-shadow: 0 10px 24px rgba(33, 146, 235, 0.2), 0 4px 12px rgba(255, 123, 149, 0.16);
 }
 
 /* ── 页脚 ── */
@@ -788,6 +1061,7 @@
 
 .ws-home-footer-links {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 16px;
 }
 
@@ -796,6 +1070,12 @@
 }
 
 /* ── 响应式断点 ── */
+@media (max-width: 1024px) {
+  .ws-bento-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 960px) {
   .ws-home-inner {
     padding: 32px 16px 48px;
@@ -804,12 +1084,8 @@
   .ws-home-pillars {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .ws-bento-grid,
   .ws-model-grid {
     grid-template-columns: 1fr;
-  }
-  .ws-bento-card.is-featured {
-    grid-column: span 1;
   }
   .ws-mock-body {
     grid-template-columns: 1fr;
@@ -821,16 +1097,34 @@
   }
   .ws-author-card {
     flex-direction: column;
-    align-items: stretch;
+    align-items: flex-start;
     padding: 22px;
+    gap: 18px;
   }
   .ws-author-left {
     flex-direction: column;
   }
 }
 
-@media (max-width: 560px) {
-  .ws-home-pillars {
+@media (max-width: 640px) {
+  .ws-home-pillars,
+  .ws-bento-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-home-glow,
+  .ws-hero-enter,
+  .ws-mock-dash-frame,
+  .ws-mock-curve,
+  .ws-mock-handle,
+  .ws-mock-floating-chip {
+    animation: none !important;
+  }
+  .ws-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
   }
 }

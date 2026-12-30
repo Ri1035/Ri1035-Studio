@@ -68,8 +68,9 @@ export function BatchTranscode() {
           : await ffmpegRun()
 
         setResults(prev => [...prev, { blob, name: replaceExtension(file.name, format) }])
-      } catch (e: any) {
-        setError(`第 ${i + 1} 个文件处理失败: ${e?.message || '未知错误'}`)
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e || '未知错误')
+        setError(`第 ${i + 1} 个文件处理失败: ${msg}`)
       }
     }
     setProcessing(false)

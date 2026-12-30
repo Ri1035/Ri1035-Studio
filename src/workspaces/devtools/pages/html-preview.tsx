@@ -13,7 +13,7 @@ const DEFAULT_HTML = `<!doctype html>
   </style>
 </head>
 <body>
-  <h1>Hello KOKA Studio</h1>
+  <h1>Hello Ri1035-Studio</h1>
   <p>在左侧编辑 HTML，右侧实时预览。</p>
   <button onclick="this.textContent = '点击了 ' + new Date().toLocaleTimeString()">点我</button>
 </body>

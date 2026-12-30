@@ -69,6 +69,4 @@ export function initErrorMonitoring() {
       stack: event.reason?.stack,
     })
   })
-
-  console.log('✅ 错误监控已初始化')
 }

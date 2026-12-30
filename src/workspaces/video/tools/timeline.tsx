@@ -202,11 +202,11 @@ export function VideoSplitter() {
                 <div className="mt-4 space-y-4">
                   <div className="flex gap-2">
                     <button onClick={() => setMode('custom')}
-                      className={`flex-1 py-2 rounded-xl text-sm font-medium transition-all ${mode === 'custom' ? 'bg-brand-500 text-white' : 'bg-gray-100 dark:bg-slate-700 text-gray-600'}`}>
+                      className={`flex-1 py-2 rounded-xl text-sm font-medium transition-all ${mode === 'custom' ? 'bg-brand-500 text-white' : 'bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-200'}`}>
                       自定义切割点
                     </button>
                     <button onClick={() => setMode('equal')}
-                      className={`flex-1 py-2 rounded-xl text-sm font-medium transition-all ${mode === 'equal' ? 'bg-brand-500 text-white' : 'bg-gray-100 dark:bg-slate-700 text-gray-600'}`}>
+                      className={`flex-1 py-2 rounded-xl text-sm font-medium transition-all ${mode === 'equal' ? 'bg-brand-500 text-white' : 'bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-200'}`}>
                       等分切割
                     </button>
                   </div>

@@ -53,7 +53,7 @@ describe('版本规范、零水印、架构隔离与内核完整性守卫', () =
       path.join(root, 'index.html'),
       path.join(root, 'README.md'),
       path.join(root, 'CHANGELOG.md'),
-      ...walkFiles(path.join(root, 'src'), new Set(['.ts', '.tsx', '.css'])).filter(
+      ...walkFiles(path.join(root, 'src'), new Set(['.ts', '.tsx', '.js', '.css'])).filter(
         (fp) => !fp.endsWith('hygiene.spec.ts'),
       ),
     ]
@@ -139,6 +139,54 @@ describe('版本规范、零水印、架构隔离与内核完整性守卫', () =
       }
     }
     expect(violations).toEqual([])
+  })
+
+  it('架构分层门禁：shared / design-system / engines 严禁反向导入 workspaces', () => {
+    const wsRoot = path.join(root, 'src/workspaces')
+    const layers = ['src/shared', 'src/design-system', 'src/engines']
+    const importRe = /(?:from\s+['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\))/g
+    const violations: string[] = []
+
+    for (const layer of layers) {
+      const layerDir = path.join(root, layer)
+      if (!fs.existsSync(layerDir)) continue
+      for (const fp of walkFiles(layerDir, new Set(['.ts', '.tsx', '.js', '.jsx']))) {
+        const content = fs.readFileSync(fp, 'utf8')
+        for (const m of content.matchAll(importRe)) {
+          const spec = m[1] || m[2]
+          if (!spec || !spec.startsWith('.')) continue
+          const resolved = path.resolve(path.dirname(fp), spec)
+          const rel = path.relative(wsRoot, resolved)
+          if (!rel.startsWith('..') && !path.isAbsolute(rel)) {
+            violations.push(`${path.relative(root, fp)} -> ${spec}`)
+          }
+        }
+      }
+    }
+    expect(violations).toEqual([])
+  })
+
+  it('隐私与托管配置守卫：界面源码不暴露个人邮箱、_headers 含强缓存、FFmpeg 优先自建 R2', () => {
+    const uiFiles = [
+      path.join(root, 'index.html'),
+      path.join(root, 'src/version.ts'),
+      ...walkFiles(path.join(root, 'src/design-system'), new Set(['.ts', '.tsx'])),
+      ...walkFiles(path.join(root, 'src/workspaces'), new Set(['.ts', '.tsx'])),
+    ]
+    const emailRe = /koka2996978242@outlook\.com/i
+    const leaks = uiFiles
+      .filter((fp) => fs.existsSync(fp) && emailRe.test(fs.readFileSync(fp, 'utf8')))
+      .map((fp) => path.relative(root, fp))
+    expect(leaks).toEqual([])
+
+    const headers = fs.readFileSync(path.join(root, 'public/_headers'), 'utf8')
+    expect(headers).toContain('Cross-Origin-Opener-Policy: same-origin')
+    expect(headers).toContain('Cross-Origin-Embedder-Policy: credentialless')
+    expect(headers).toContain('/assets/*')
+    expect(headers).toContain('max-age=31536000, immutable')
+
+    const ffmpegSrc = fs.readFileSync(path.join(root, 'src/engines/video/lib/ffmpegEngine.ts'), 'utf8')
+    expect(ffmpegSrc).toContain('pub-fd9dfde9afe14a91be8d1ec991954f07.r2.dev/ffmpeg')
   })
 
   it('跨工坊内存零拷贝流转注册表与传输总线工作正常', () => {

@@ -61,7 +61,7 @@ export default function JsonParser() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           spellCheck={false}
-          placeholder='粘贴 JSON 内容，例如：{"name": "KOKA Studio", "modules": 5}'
+          placeholder='粘贴 JSON 内容，例如：{"name": "Ri1035-Studio", "modules": 6}'
           className="h-40 w-full resize-y rounded-xl border border-[var(--sk-border-strong)] p-3 font-mono text-sm outline-none focus:border-[#2192EB]"
         />
       </div>

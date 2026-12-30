@@ -77,7 +77,7 @@ export function VideoCrop() {
                 <div className="flex flex-wrap gap-2">
                   {['free', '16:9', '9:16', '4:3', '1:1', '3:4'].map(p => (
                     <button key={p} onClick={() => applyPreset(p)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${preset === p ? 'bg-brand-500 text-white' : 'bg-gray-100 dark:bg-slate-700 text-gray-600'}`}>
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${preset === p ? 'bg-brand-500 text-white' : 'bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-200'}`}>
                       {p === 'free' ? '自由' : p}
                     </button>
                   ))}
@@ -157,7 +157,7 @@ export function AddWatermark() {
             <div className="grid grid-cols-5 gap-2">
               {positions.map(p => (
                 <button key={p.value} onClick={() => setPosition(p.value)}
-                  className={`py-2 rounded-lg text-xs font-medium transition-all ${position === p.value ? 'bg-brand-500 text-white' : 'bg-gray-100 dark:bg-slate-700 text-gray-600'}`}>
+                  className={`py-2 rounded-lg text-xs font-medium transition-all ${position === p.value ? 'bg-brand-500 text-white' : 'bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-200'}`}>
                   {p.label}
                 </button>
               ))}

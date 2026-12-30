@@ -8,7 +8,8 @@
 
 **纯浏览器本地运行的矢量、图标、图像与多媒体统一创作工作台**
 
-[![Version](https://img.shields.io/badge/Version-v1.2-2192EB?style=for-the-badge)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v1.3-2192EB?style=for-the-badge)](./CHANGELOG.md)
+[![Live](https://img.shields.io/badge/Online_Demo-Cloudflare_Pages-2192EB?style=for-the-badge)](https://ri1035-studio.pages.dev)
 [![Privacy](https://img.shields.io/badge/100%25_%E6%9C%AC%E5%9C%B0%E9%9B%B6%E4%B8%8A%E4%BC%A0-FF7B95?style=for-the-badge)](#架构与零拷贝流转)
 [![Stack](https://img.shields.io/badge/React_19_+_Vite_8_+_WASM-B1E0F6?style=for-the-badge&labelColor=142033&color=2192EB)](#技术栈)
 [![Theme](https://img.shields.io/badge/Theme-%23B1E0F6_%7C_%232192EB_%7C_%23FAC1D7_%7C_%23FF7B95-FAC1D7?style=for-the-badge&labelColor=142033)](#设计系统与主题)
@@ -49,7 +50,7 @@
 | **框选消除** | `/eraser` | **已就绪** | 矩形框选去水印/文字/杂物，**框外像素逐字节无损导出 PNG**；默认毫秒级 PatchMatch 零下载，按需切换同源 `/ort/` **多核 WASM SIMD LaMa** 精细模型，支持浮动透明贴纸 |
 | **拼图工坊** | `/collage` | **已就绪** | 1~16 张图片 **207 套网格布局**、原图比例不裁切拼图、长拼图交叉渐变无缝拼接与分屏切片导出、自由变形文字/水印与跨工坊共享 IndexedDB 贴纸素材库 |
 | **个人主页与总览** | `/home` | **已就绪** | 绝不开屏打扰，仅在点击顶栏右侧「主页」按钮时单窗口按需切换，展示工坊能力矩阵、架构亮点与创作者主页 |
-| **音视频工坊** | `/video` | **已就绪** | 52 项本地剪辑转码工具（多线程 `FFmpeg.wasm` + 原生 `WebCodecs`），支持秒搜/收藏/历史/取消，抽帧与 GIF 一键零拷贝直发视觉工坊 |
+| **音视频工坊** | `/video` | **已就绪** | 52 项本地剪辑转码工具（多线程 `FFmpeg.wasm` 自建 R2 加速 + 原生 `WebCodecs`），支持秒搜/收藏/历史/取消，抽帧与 GIF 一键零拷贝直发视觉工坊 |
 | **开发工具** | `/tools` | **已就绪** | 20 款高频编码/格式化/配色/代码转图/二维码/Markdown/Mermaid/KaTeX 全路由按需懒加载，适配亮/暗双模式 |
 
 ---
@@ -107,13 +108,14 @@ Ri1035-Studio/
 
 ## 按需外挂模型中心
 
-所有外挂模型均**默认 0 字节首屏下载**，仅在用户主动启用或于顶栏「模型中心」预下载时从 Cloudflare R2 拉取并持久写入浏览器 `Cache Storage`，支持随时查看体积与单项/一键清空：
+所有外挂模型与大体积 WASM 核心均**默认 0 字节首屏下载**，仅在用户主动启用或于顶栏「模型与外观」预下载时从自建 Cloudflare R2 拉取并持久写入浏览器本地缓存，支持随时查看体积与单项/一键清空：
 
-| 模型名称 | 体积 | 开源协议 | 推理后端 | 适用工坊（全站共享一份缓存） |
+| 资源名称 | 体积 | 开源协议 | 推理 / 执行后端 | 适用工坊（全站共享缓存） |
 | :--- | :---: | :---: | :--- | :--- |
 | **AI 2× 高清修复** | `2.3 MB` | CC-BY-4.0 | WebGPU 优先 · WASM SIMD 回退 | 矢量转换 · 1:1 图标生成 |
 | **IS-Net 复杂背景抠图** | `42.4 MB` | Apache-2.0 | ONNX Runtime 1.22 · WASM SIMD | 矢量去背景 · 图标生成 · 图片工坊批量抠图 |
 | **LaMa 精细消除** | `198 MB` | Apache-2.0 | 同源隔离 Worker · 多核 WASM SIMD | 框选消除（默认 PatchMatch 零下载） |
+| **FFmpeg 多线程内核** | `31.2 MB` | LGPL / MIT | 同源隔离 `core-mt` + 自建 R2 第一优先源 | 音视频工坊（52 项本地剪辑与转码工具） |
 
 ---
 
@@ -168,6 +170,6 @@ npm run dev
 
 <div align="center">
 
-Made with focus on local-first speed & privacy by **[Ri1035](https://github.com/Ri1035)** · [koka2996978242@outlook.com](mailto:koka2996978242@outlook.com)
+Made with focus on local-first speed & privacy by **[Ri1035](https://github.com/Ri1035)** · [在线体验](https://ri1035-studio.pages.dev)
 
 </div>

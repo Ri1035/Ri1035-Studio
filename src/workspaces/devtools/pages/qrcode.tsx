@@ -4,7 +4,7 @@ import QRCode from 'qrcode'
 type ErrorLevel = 'L' | 'M' | 'Q' | 'H'
 
 export default function QrCodeTool() {
-  const [text, setText] = useState('https://photo-toolkit.pages.dev')
+  const [text, setText] = useState('https://ri1035-studio.pages.dev')
   const [size, setSize] = useState(280)
   const [level, setLevel] = useState<ErrorLevel>('M')
   const [dark, setDark] = useState('#000000')

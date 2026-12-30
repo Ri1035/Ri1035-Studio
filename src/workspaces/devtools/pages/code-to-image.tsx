@@ -13,8 +13,8 @@ function greet(name: string): string {
   return \`你好，\${name}！\`
 }
 
-const modules = ['图片工坊', '框选消除', '拼图工坊', '音视频', '开发工具']
-console.log(greet('KOKA Studio'), modules.length)
+const modules = ['矢量与图标', '图片工坊', '框选消除', '拼图工坊', '音视频', '开发工具']
+console.log(greet('Ri1035-Studio'), modules.length)
 `
 
 export default function CodeToImage() {

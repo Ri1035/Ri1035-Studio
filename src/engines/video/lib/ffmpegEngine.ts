@@ -41,6 +41,13 @@ export function cancelCurrentFFmpeg(): void {
 }
 
 const FFMPEG_CORE_VERSION = '0.12.10'
+const FFMPEG_R2_BASE = 'https://pub-fd9dfde9afe14a91be8d1ec991954f07.r2.dev/ffmpeg'
+
+function devLog(...args: unknown[]): void {
+  if (import.meta.env.DEV) {
+    console.log(...args)
+  }
+}
 
 // core.js 本地自托管（esm版本，110KB，同源无跨域问题）
 // 注意：必须用esm版本，因为ffmpeg.wasm的worker是type:"module"，umd版本没有default export
@@ -55,34 +62,40 @@ const FFMPEG_CORE_VERSION = '0.12.10'
 const LOCAL_CORE_URL = new URL('/ffmpeg-core/ffmpeg-core.js', globalThis.location.origin).href
 
 // 多线程内核（优先）：core.js + pthread worker 本地自托管（合计仅 ~130KB），
-// wasm 因超出 Cloudflare Pages 单文件 25MiB 限制仍走 CDN。
+// wasm 优先走自建 Cloudflare R2 桶（避开 CF Pages 单文件 25MiB 限制），多 CDN 作为兜底。
 // 使用前提：页面 crossOriginIsolated 且存在 SharedArrayBuffer，否则本段会被跳过。
 const LOCAL_MT_CORE_URL = new URL('/ffmpeg-core-mt/ffmpeg-core.js', globalThis.location.origin).href
 const LOCAL_MT_WORKER_URL = new URL('/ffmpeg-core-mt/ffmpeg-core.worker.js', globalThis.location.origin).href
 
-// wasm CDN 列表（esm路径，wasm文件与umd版本相同）
+// 单线程 wasm 源列表（自建 R2 第一优先 + 多 CDN 兜底）
 const WASM_CDNS = [
-  `https://unpkg.com/@ffmpeg/core@${FFMPEG_CORE_VERSION}/dist/esm/ffmpeg-core.wasm`,
+  `${FFMPEG_R2_BASE}/v${FFMPEG_CORE_VERSION}/core/ffmpeg-core.wasm`,
   `https://cdn.jsdelivr.net/npm/@ffmpeg/core@${FFMPEG_CORE_VERSION}/dist/esm/ffmpeg-core.wasm`,
   `https://fastly.jsdelivr.net/npm/@ffmpeg/core@${FFMPEG_CORE_VERSION}/dist/esm/ffmpeg-core.wasm`,
+  `https://unpkg.com/@ffmpeg/core@${FFMPEG_CORE_VERSION}/dist/esm/ffmpeg-core.wasm`,
 ]
 
-// 多线程内核的 wasm CDN 列表（@ffmpeg/core-mt 与 @ffmpeg/core 同版本，体积相当）
+// 多线程 wasm 源列表（自建 R2 第一优先 + 多 CDN 兜底）
 const MT_WASM_CDNS = [
-  `https://unpkg.com/@ffmpeg/core-mt@${FFMPEG_CORE_VERSION}/dist/esm/ffmpeg-core.wasm`,
+  `${FFMPEG_R2_BASE}/v${FFMPEG_CORE_VERSION}/core-mt/ffmpeg-core.wasm`,
   `https://cdn.jsdelivr.net/npm/@ffmpeg/core-mt@${FFMPEG_CORE_VERSION}/dist/esm/ffmpeg-core.wasm`,
   `https://fastly.jsdelivr.net/npm/@ffmpeg/core-mt@${FFMPEG_CORE_VERSION}/dist/esm/ffmpeg-core.wasm`,
+  `https://unpkg.com/@ffmpeg/core-mt@${FFMPEG_CORE_VERSION}/dist/esm/ffmpeg-core.wasm`,
 ]
 
 // 完整 CDN fallback（core+wasm 都从 CDN esm版本）
 const FULL_CDNS = [
-  `https://unpkg.com/@ffmpeg/core@${FFMPEG_CORE_VERSION}/dist/esm`,
   `https://cdn.jsdelivr.net/npm/@ffmpeg/core@${FFMPEG_CORE_VERSION}/dist/esm`,
+  `https://unpkg.com/@ffmpeg/core@${FFMPEG_CORE_VERSION}/dist/esm`,
 ]
 
-function formatError(e: any): string {
+function formatError(e: unknown): string {
   if (!e) return '未知错误（null/undefined）'
-  if (e.message) return e.message
+  if (e instanceof Error && e.message) return e.message
+  if (typeof e === 'object' && e !== null && 'message' in e) {
+    const msg = (e as { message?: unknown }).message
+    if (typeof msg === 'string' && msg) return msg
+  }
   if (typeof e === 'string') return e
   try { return JSON.stringify(e) } catch { return String(e) }
 }
@@ -103,7 +116,7 @@ export async function getFFmpeg(): Promise<FFmpeg> {
   }
 
   loadPromise = (async () => {
-    let lastError: any = null
+    let lastError: unknown = null
     let attempt = 0
 
     // === 策略0（优先）：多线程内核 core-mt，实测约 1.8x 编码加速 ===
@@ -114,7 +127,7 @@ export async function getFFmpeg(): Promise<FFmpeg> {
         try {
           const ffmpeg = new FFmpeg()
           ffmpegInstance = ffmpeg
-          console.log(`[ffmpeg] 尝试 ${attempt}: 多线程 core + ${wasmURL}`)
+          devLog(`[ffmpeg] 尝试 ${attempt}: 多线程 core + ${wasmURL}`)
 
           await ffmpeg.load({
             coreURL: LOCAL_MT_CORE_URL,
@@ -122,10 +135,10 @@ export async function getFFmpeg(): Promise<FFmpeg> {
             workerURL: LOCAL_MT_WORKER_URL,
           })
 
-          console.log('[ffmpeg] 加载成功 ✓ (多线程 core-mt，约 1.8x 加速)')
+          devLog('[ffmpeg] 加载成功 ✓ (多线程 core-mt，约 1.8x 加速)')
           lastError = null
           return
-        } catch (e: any) {
+        } catch (e: unknown) {
           lastError = e
           console.warn(`[ffmpeg] 多线程内核加载失败，回退单线程:`, formatError(e))
           ffmpegInstance = new FFmpeg()
@@ -135,36 +148,36 @@ export async function getFFmpeg(): Promise<FFmpeg> {
       console.warn('[ffmpeg] 未检测到 SharedArrayBuffer（缺少 COOP/COEP），使用单线程内核')
     }
 
-    // === 策略1：本地 core.js + CDN wasm（直接 URL）===
+    // === 策略1：本地 core.js + R2/CDN wasm（直接 URL）===
     for (const wasmURL of WASM_CDNS) {
       attempt++
       try {
         const ffmpeg = new FFmpeg()
         ffmpegInstance = ffmpeg
-        console.log(`[ffmpeg] 尝试 ${attempt}: 本地core + ${wasmURL}`)
+        devLog(`[ffmpeg] 尝试 ${attempt}: 本地core + ${wasmURL}`)
 
         await ffmpeg.load({
           coreURL: LOCAL_CORE_URL,
           wasmURL: wasmURL,
         })
 
-        console.log(`[ffmpeg] 加载成功 ✓ (本地core + CDN wasm)`)
+        devLog(`[ffmpeg] 加载成功 ✓ (本地core + R2/CDN wasm)`)
         lastError = null
         return
-      } catch (e: any) {
+      } catch (e: unknown) {
         lastError = e
         console.warn(`[ffmpeg] 策略1失败 (${wasmURL}):`, formatError(e))
         ffmpegInstance = new FFmpeg()
       }
     }
 
-    // === 策略2：本地 core.js + CDN wasm（toBlobURL）===
+    // === 策略2：本地 core.js + R2/CDN wasm（toBlobURL）===
     for (const wasmURL of WASM_CDNS.slice(0, 2)) {
       attempt++
       try {
         const ffmpeg = new FFmpeg()
         ffmpegInstance = ffmpeg
-        console.log(`[ffmpeg] 尝试 ${attempt}: 本地core + toBlobURL(${wasmURL})`)
+        devLog(`[ffmpeg] 尝试 ${attempt}: 本地core + toBlobURL(${wasmURL})`)
 
         const blobWasm = await toBlobURL(wasmURL, 'application/wasm')
         await ffmpeg.load({
@@ -172,10 +185,10 @@ export async function getFFmpeg(): Promise<FFmpeg> {
           wasmURL: blobWasm,
         })
 
-        console.log(`[ffmpeg] 加载成功 ✓ (本地core + toBlobURL wasm)`)
+        devLog(`[ffmpeg] 加载成功 ✓ (本地core + toBlobURL wasm)`)
         lastError = null
         return
-      } catch (e: any) {
+      } catch (e: unknown) {
         lastError = e
         console.warn(`[ffmpeg] 策略2失败:`, formatError(e))
         ffmpegInstance = new FFmpeg()
@@ -188,17 +201,17 @@ export async function getFFmpeg(): Promise<FFmpeg> {
       try {
         const ffmpeg = new FFmpeg()
         ffmpegInstance = ffmpeg
-        console.log(`[ffmpeg] 尝试 ${attempt}: 全CDN toBlobURL (${baseURL})`)
+        devLog(`[ffmpeg] 尝试 ${attempt}: 全CDN toBlobURL (${baseURL})`)
 
         await ffmpeg.load({
           coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript'),
           wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm'),
         })
 
-        console.log(`[ffmpeg] 加载成功 ✓ (全CDN)`)
+        devLog(`[ffmpeg] 加载成功 ✓ (全CDN)`)
         lastError = null
         return
-      } catch (e: any) {
+      } catch (e: unknown) {
         lastError = e
         console.warn(`[ffmpeg] 策略3失败 (${baseURL}):`, formatError(e))
         ffmpegInstance = new FFmpeg()
@@ -243,7 +256,7 @@ export async function runFFmpegTask(task: FFmpegTask): Promise<Blob> {
   let ffmpeg: FFmpeg
   try {
     ffmpeg = await getFFmpeg()
-  } catch (e: any) {
+  } catch (e: unknown) {
     if (cancelRequested) throw new Error(FFMPEG_CANCELLED_MESSAGE)
     throw new Error(`FFmpeg 引擎加载失败：\n${formatError(e)}`)
   }
@@ -254,8 +267,8 @@ export async function runFFmpegTask(task: FFmpegTask): Promise<Blob> {
   for (const input of task.inputFiles) {
     try {
       await ffmpeg.writeFile(input.name, await fetchFile(input.file))
-    } catch (e: any) {
-      throw new Error(`写入输入文件失败: ${input.name} - ${e?.message || e}`)
+    } catch (e: unknown) {
+      throw new Error(`写入输入文件失败: ${input.name} - ${formatError(e)}`)
     }
   }
 
@@ -275,13 +288,13 @@ export async function runFFmpegTask(task: FFmpegTask): Promise<Blob> {
 
   try {
     try {
-      console.log('[ffmpeg] 执行命令:', task.args.join(' '))
+      devLog('[ffmpeg] 执行命令:', task.args.join(' '))
       const exitCode = await ffmpeg.exec(task.args)
 
       if (exitCode !== 0) {
         throw new Error(`FFmpeg 退出码: ${exitCode}\n最近日志:\n${lastLogs.slice(-8).join('\n')}`)
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       if (cancelRequested) {
         cancelRequested = false
         throw new Error(FFMPEG_CANCELLED_MESSAGE)
@@ -290,7 +303,7 @@ export async function runFFmpegTask(task: FFmpegTask): Promise<Blob> {
         try { await ffmpeg.deleteFile(input.name) } catch {}
       }
 
-      const errMsg = e?.message || String(e)
+      const errMsg = formatError(e)
       const cmdStr = task.args.join(' ')
 
       // 分类错误，给出针对性建议
@@ -331,8 +344,8 @@ export async function runFFmpegTask(task: FFmpegTask): Promise<Blob> {
     let data
     try {
       data = await ffmpeg.readFile(task.outputName)
-    } catch (e: any) {
-      throw new Error(`读取输出文件失败: ${e?.message || e}`)
+    } catch (e: unknown) {
+      throw new Error(`读取输出文件失败: ${formatError(e)}`)
     }
 
     const blob = new Blob([new Uint8Array(data as Uint8Array)], { type: getMimeType(task.outputName) })
