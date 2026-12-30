@@ -1,6 +1,16 @@
 # 更新日志
 
-版本号严格遵循两段式逢 10 进 1 规范（`v1.0` → `v1.1` → … → `v1.9` → `v2.0` → `v2.1` → `v2.2`）。
+版本号严格遵循两段式逢 10 进 1 规范（`v1.0` → `v1.1` → … → `v1.9` → `v2.0` → `v2.1` → `v2.2` → `v2.3`）。
+
+## v2.3
+
+- **全站 5 套 AI 模型 100% 归口自建 Cloudflare R2 + 多源自动降级**：
+  - 将框选消除 `lama_fp32.onnx`（198 MB）正式迁移托管至自建 `vectorkit-models` R2 桶（`ai-eraser/v1/lama_fp32.onnx`），彻底根治原遗留第三方 R2 桶返回 `HTTP 401` 导致模型中心预加载失败的隐患；
+  - 统一 `modelHub.ts` 与 `eraser/core/model.ts` 共用同一份 `AI_LAMA_SOURCES` 三级源配置，顶栏「模型与外观」中心预下载全面升级支持自动降级（自建 R2 首选 → HF 镜像 → HuggingFace 官方兜底）与内容异常拦截。
+- **纯净零告警构建与 CI 工程门禁**：
+  - 优化 `modelHub.ts` 共享运行时导入方式并补齐 `/* @vite-ignore */` 注解，清零 Vite 构建期的 `INEFFECTIVE_DYNAMIC_IMPORT` 与运行时 URL 提示；
+  - 新增 GitHub Actions CI 工作流（`.github/workflows/ci.yml`），在推送与 PR 时自动执行 `oxlint`、Vitest 全部单测、5 套矢量/AI 核心校验与生产构建；
+  - 扩充 `v23AuditFixes.spec.ts` 回归单测（验证 5 套模型统一归属、零旧 401 域名残留与 401 自动降级写入缓存链路），并同步刷新 `README.md` 与离线应用壳缓存版本。
 
 ## v2.2
 

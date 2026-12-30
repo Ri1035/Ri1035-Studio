@@ -1,20 +1,16 @@
-import { notifyAiCacheChanged } from '../../ai/modelHub'
+import { AI_LAMA_SOURCES, AI_R2_ERASER_BASE, notifyAiCacheChanged } from '../../ai/modelHub'
 import type { ModelSource } from '../types'
 
-export const R2_BASE = 'https://pub-28dc9380f7924f1c8c373137944c8a38.r2.dev'
+export const R2_BASE = AI_R2_ERASER_BASE
 
 export const MODEL = {
   file: 'lama_fp32.onnx',
-  bytes: 208_000_000,
+  bytes: 208_044_816,
   cacheKey: '/__model__/lama_fp32.onnx',
   cacheName: 'koka-eraser-model-v1',
 }
 
-export const SOURCES: ModelSource[] = [
-  { id: 'r2', label: '自建 R2', url: `${R2_BASE}/${MODEL.file}` },
-  { id: 'hfm', label: 'HF 镜像', url: `https://hf-mirror.com/Carve/LaMa-ONNX/resolve/main/${MODEL.file}` },
-  { id: 'hf', label: 'HuggingFace', url: `https://huggingface.co/Carve/LaMa-ONNX/resolve/main/${MODEL.file}` },
-]
+export const SOURCES: ModelSource[] = AI_LAMA_SOURCES.map((s) => ({ ...s }))
 
 export async function getCachedModel(): Promise<Uint8Array | null> {
   if (typeof caches === 'undefined') return null

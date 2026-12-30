@@ -446,7 +446,7 @@ async function loadPaper() {
       reject(err);
     };
     timer = setTimeout(() => fail(new Error('Paper.js 加载超时（' + (PAPER_LOAD_TIMEOUT / 1000) + 's）')), PAPER_LOAD_TIMEOUT);
-    s.src = new URL('vendor/paper-full.min.js', import.meta.url).href;
+    s.src = new URL(/* @vite-ignore */ 'vendor/paper-full.min.js', import.meta.url).href;
     s.onload = () => {
       if (settled) return;
       if (!window.paper) { fail(new Error('Paper.js 未挂载到全局')); return; }

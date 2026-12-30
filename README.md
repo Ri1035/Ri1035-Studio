@@ -8,7 +8,7 @@
 
 **纯浏览器本地运行的矢量、图标、图像与多媒体统一创作工作台**
 
-[![Version](https://img.shields.io/badge/Version-v2.2-2192EB?style=for-the-badge)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v2.3-2192EB?style=for-the-badge)](./CHANGELOG.md)
 [![Live](https://img.shields.io/badge/Online_Demo-Cloudflare_Pages-2192EB?style=for-the-badge)](https://ri1035-studio.pages.dev)
 [![Privacy](https://img.shields.io/badge/100%25_%E6%9C%AC%E5%9C%B0%E9%9B%B6%E4%B8%8A%E4%BC%A0-FF7B95?style=for-the-badge)](#架构与零拷贝流转)
 [![Stack](https://img.shields.io/badge/React_19_+_Vite_8_+_WASM-B1E0F6?style=for-the-badge&labelColor=142033&color=2192EB)](#技术栈)
@@ -47,7 +47,7 @@
 | :--- | :--- | :---: | :--- |
 | **矢量与图标**（开屏主页） | `/` | **已就绪** | 亚像素共享边界精绘矢量化（渐变/色板直改/800% 线框锚点）、VTracer / Potrace / ImageTracer、`resvg` 高精度栅格化、纯色连通保护 & IS-Net 复杂去背景、SVGO v4 无损压缩、1:1 全平台图标套件（`SVG / PNG / ICO / ICNS / 13 文件 ZIP / 批量队列`） |
 | **全能图片工坊** | `/photo` | **已就绪** | 14 项一体化图像工具：8 控点自由/锁比例裁剪、实时切线网格切图、DPI 物理印刷尺寸标尺、Squoosh 级单图防抖实时压缩分屏对比、Base64 大画布双向编解码、一键滤镜预设与长按对比、IS-Net 批量抠图换底、链式「用结果继续处理」，并无缝融合 **框选消除（PatchMatch + 多核 LaMa）** 与 **拼图工坊（207 套布局 + 长拼图切片）** |
-| **个人主页与总览** | `/home` | **已就绪** | 绝不开屏打扰，仅在点击顶栏右侧「主页」按钮时单窗口按需切换，展示 2×2 四大工坊对称矩阵、微动效画框与外挂模型清单 |
+| **个人主页与总览** | `/home` | **已就绪** | 绝不开屏打扰，仅在点击顶栏右侧「主页」按钮时单窗口按需切换，内置四模式可交互实时沙盒（贝塞尔曲线拖拽 / 分屏压缩对比 / 24 轨 AI 音轨独奏 / 代码成图）、交互式零拷贝流水线、3D 聚光工坊矩阵与 5 套外挂模型实时状态 |
 | **音视频工坊** | `/video` | **已就绪** | **11 项精简核心工作台**（右侧功能框专属子菜单，100% 兼容 52 项历史路由与 `Ctrl+K` 速搜），内置多线程 `FFmpeg.wasm` + 原生 `WebCodecs`、**双引擎音频降噪**（0 MB `afftdn` + DeepFilterNet3 48 kHz 后台 Worker）与 **双引擎人声/伴奏分离**（UVR `Kim_Vocal_2` WebGPU 双轨 + 0 MB 立体声） |
 | **开发工具** | `/tools` | **已就绪** | 20 款高频编码/格式化/配色/代码转图/二维码/条形码/Markdown/Mermaid/KaTeX 全宽双栏自适应大视口，5 大可视化出图工具一键内存直发图片/拼图/矢量工坊 |
 
@@ -90,15 +90,14 @@ Ri1035-Studio/
 ├── public/
 │   ├── logo.svg / favicon.* / icon-*.png     # 全套多分辨率站点与应用图标
 │   ├── vendor/                               # resvg / vtracer / potrace / svgo / paper / imagetracer
-│   ├── ort/                                  # 同源多核 WASM SIMD ONNX Runtime 资产
 │   ├── ffmpeg-core/ & ffmpeg-core-mt/        # 同源单线程 & 多线程 FFmpeg 核心脚本
 │   └── _headers                              # COOP: same-origin + COEP: credentialless 隔离响应头
 ├── src/
-│   ├── design-system/                        # 晴蓝樱粉四色语义令牌、StudioShell、WorkspaceBoundary、HandoffMenu、模型中心弹窗
+│   ├── design-system/                        # 晴蓝樱粉四色语义令牌、StudioShell、WorkspaceBoundary、HandoffMenu、现代 Inspector 控件与模型中心
 │   ├── engines/                              # 零 DOM 纯算力内核（ai / vector / photo / eraser / collage / video）
 │   ├── shared/                               # 内存流转总线、流转注册表、共享 IndexedDB 素材库、主题状态、全局拖放、复制组件
 │   ├── workspaces/                           # 路由级 React.lazy 自治工坊（vector / photo / eraser / collage / video / devtools / home）
-│   └── test/                                 # 13 套 Vitest 单元测试 + 跨工坊零直连架构门禁 + 版本与零水印守卫
+│   └── test/                                 # 22 套 Vitest 单元测试 + 跨工坊零直连架构门禁 + 版本与零水印守卫
 └── scripts/                                  # Favicon 生成脚本 + 5 套矢量/AI 内核精度回归验证套件
 ```
 
@@ -112,8 +111,10 @@ Ri1035-Studio/
 | :--- | :---: | :---: | :--- | :--- |
 | **AI 2× 高清修复** | `2.3 MB` | CC-BY-4.0 | WebGPU 优先 · WASM SIMD 回退 | 矢量转换 · 1:1 图标生成 |
 | **IS-Net 复杂背景抠图** | `42.4 MB` | Apache-2.0 | ONNX Runtime 1.22 · WASM SIMD | 矢量去背景 · 图标生成 · 图片工坊批量抠图 |
-| **LaMa 精细消除** | `198 MB` | Apache-2.0 | 同源隔离 Worker · 多核 WASM SIMD | 框选消除（默认 PatchMatch 零下载） |
-| **FFmpeg 多线程内核** | `31.2 MB` | LGPL / MIT | 同源隔离 `core-mt` + 自建 R2 第一优先源 | 音视频工坊（52 项本地剪辑与转码工具） |
+| **LaMa 精细消除** | `198 MB` | Apache-2.0 | ONNX Runtime 1.22 · 多核 WASM SIMD（自建 R2 + 双镜像自动降级） | 框选消除（默认 PatchMatch 零下载） |
+| **DeepFilterNet3 人声降噪** | `32.6 MB` | MIT / Apache-2.0 | Rust WASM SIMD · 48kHz 全频带（后台独立 Worker） | 音频降噪增强（默认频谱降噪零下载） |
+| **UVR MDX-Net 人声伴奏分离** | `63.7 MB` | MIT | ONNX Runtime 1.22 · WebGPU 优先 / WASM 回退（后台独立 Worker） | 音频提取与分离（提取纯净人声 & 纯伴奏） |
+| **FFmpeg 多线程内核** | `31.2 MB` | LGPL / MIT | 同源隔离 `core-mt` + 自建 R2 第一优先源 | 音视频工坊（11 组核心工作台，兼容 52 项路由） |
 
 ---
 
