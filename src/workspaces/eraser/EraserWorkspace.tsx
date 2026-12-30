@@ -196,14 +196,15 @@ export default function EraserWorkspace() {
       ctx.lineWidth = 1 / s.scale
       ctx.strokeRect(0, 0, s.w, s.h)
 
-      const accentStroke = '#e57a00'
+      const accentStroke = '#2192eb'
+      const pinkHandle = '#ff7b95'
       nextRects.forEach((r, i) => {
         const on = nextTool === 'box' && i === nextSelRect
-        ctx.fillStyle = on ? 'rgba(229, 122, 0, 0.20)' : 'rgba(229, 122, 0, 0.11)'
+        ctx.fillStyle = on ? 'rgba(33, 146, 235, 0.20)' : 'rgba(177, 224, 246, 0.24)'
         ctx.fillRect(r.x, r.y, r.w, r.h)
         ctx.setLineDash(on ? [] : [6 / s.scale, 4 / s.scale])
         ctx.lineWidth = (on ? 2 : 1.5) / s.scale
-        ctx.strokeStyle = accentStroke
+        ctx.strokeStyle = on ? pinkHandle : accentStroke
         ctx.strokeRect(r.x, r.y, r.w, r.h)
         ctx.setLineDash([])
 
@@ -211,7 +212,7 @@ export default function EraserWorkspace() {
         ctx.font = `600 ${fs}px -apple-system, "PingFang SC", sans-serif`
         const label = String(i + 1)
         const tw = ctx.measureText(label).width
-        ctx.fillStyle = accentStroke
+        ctx.fillStyle = on ? pinkHandle : accentStroke
         ctx.fillRect(r.x, Math.max(0, r.y - fs * 1.35), tw + fs * 0.6, fs * 1.35)
         ctx.fillStyle = '#ffffff'
         ctx.fillText(label, r.x + fs * 0.3, Math.max(fs * 0.9, r.y - fs * 0.32))
@@ -263,7 +264,7 @@ export default function EraserWorkspace() {
           ctx.stroke()
           ctx.beginPath()
           ctx.arc(0, ry, 5 / s.scale, 0, Math.PI * 2)
-          ctx.fillStyle = accentStroke
+          ctx.fillStyle = pinkHandle
           ctx.fill()
           ctx.restore()
         }

@@ -4,50 +4,65 @@
 @import 'tailwindcss/utilities.css' layer(utilities);
 
 /* ============================================================================
- * Ri1035-Studio 统一设计令牌（Sketch 工作室美学 · 亮/暗双色语义变量）
- * 特点：极克制中性灰画布、锐利 1px 边框、毛玻璃浮层、暖琥珀品牌点缀
+ * Ri1035-Studio 统一设计令牌（晴蓝樱粉四色美学 · 亮/暗双色语义变量）
+ * 主色板：#B1E0F6（晴空浅蓝） · #2192EB（清透主蓝） · #FAC1D7（樱花柔粉） · #FF7B95（珊瑚亮粉）
  * ============================================================================ */
 
 :root,
 :root[data-theme='light'] {
-  --sk-chrome: #f5f5f7;
-  --sk-canvas: #eaeAEF;
-  --sk-canvas-dot: rgba(20, 20, 28, 0.09);
+  /* 品牌四主色原值 */
+  --sk-sky: #b1e0f6;
+  --sk-blue: #2192eb;
+  --sk-blossom: #fac1d7;
+  --sk-pink: #ff7b95;
+
+  /* 浅色基底（微蓝空气感，柔和承托粉蓝点缀） */
+  --sk-chrome: #f5f9fd;
+  --sk-canvas: #ebf3fb;
+  --sk-canvas-dot: rgba(33, 146, 235, 0.14);
   --sk-surface: #ffffff;
-  --sk-surface-2: #f2f2f5;
-  --sk-surface-3: #e7e7ec;
-  --sk-glass: rgba(251, 251, 253, 0.86);
-  --sk-border: rgba(20, 20, 24, 0.085);
-  --sk-border-strong: rgba(20, 20, 24, 0.16);
-  --sk-divider: rgba(20, 20, 24, 0.065);
+  --sk-surface-2: #f1f7fd;
+  --sk-surface-3: #e3f0fb;
+  --sk-glass: rgba(250, 253, 255, 0.88);
+  --sk-border: rgba(33, 146, 235, 0.13);
+  --sk-border-strong: rgba(33, 146, 235, 0.25);
+  --sk-divider: rgba(33, 146, 235, 0.09);
 
-  --sk-text: #151518;
-  --sk-text-2: #555562;
-  --sk-text-3: #868694;
+  /* 文字层级（冷调蓝黑，清晰护眼） */
+  --sk-text: #142033;
+  --sk-text-2: #4b5d78;
+  --sk-text-3: #7f92ad;
 
-  --sk-accent: #e57a00;
-  --sk-accent-bright: #f5921d;
-  --sk-accent-hover: #d16d00;
-  --sk-accent-soft: rgba(229, 122, 0, 0.11);
-  --sk-accent-ring: rgba(229, 122, 0, 0.28);
+  /* 交互主色（晴空主蓝 + 樱粉副色 + 粉蓝品牌渐变） */
+  --sk-accent: #2192eb;
+  --sk-accent-bright: #49a9f5;
+  --sk-accent-hover: #177fd1;
+  --sk-accent-soft: rgba(177, 224, 246, 0.36);
+  --sk-accent-ring: rgba(33, 146, 235, 0.28);
   --sk-accent-fg: #ffffff;
 
-  --sk-blue: #0071e3;
-  --sk-blue-soft: rgba(0, 113, 227, 0.1);
-  --sk-ok: #0f7b53;
-  --sk-ok-soft: rgba(15, 123, 83, 0.11);
-  --sk-warn: #b35c00;
-  --sk-warn-soft: rgba(179, 92, 0, 0.11);
-  --sk-err: #d92d20;
-  --sk-err-soft: rgba(217, 45, 32, 0.1);
+  --sk-blue-soft: rgba(177, 224, 246, 0.36);
+  --sk-pink-soft: rgba(250, 193, 215, 0.38);
+  --sk-pink-ring: rgba(255, 123, 149, 0.3);
+  --sk-pink-text: #d94c6c;
+  --sk-brand-grad: linear-gradient(135deg, #2192eb 0%, #58b4f3 48%, #ff7b95 100%);
+  --sk-pastel-grad: linear-gradient(135deg, rgba(177, 224, 246, 0.32) 0%, rgba(250, 193, 215, 0.32) 100%);
 
-  --sk-checker-a: #f7f7f9;
-  --sk-checker-b: #e6e6ec;
+  /* 状态语义色 */
+  --sk-ok: #0f8a65;
+  --sk-ok-soft: rgba(15, 138, 101, 0.12);
+  --sk-warn: #d46b26;
+  --sk-warn-soft: rgba(212, 107, 38, 0.12);
+  --sk-err: #e04365;
+  --sk-err-soft: rgba(255, 123, 149, 0.16);
 
-  --sk-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
-  --sk-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.055), 0 1px 2px rgba(0, 0, 0, 0.04);
-  --sk-shadow-md: 0 12px 30px rgba(0, 0, 0, 0.09), 0 2px 6px rgba(0, 0, 0, 0.04);
-  --sk-shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.16), 0 4px 12px rgba(0, 0, 0, 0.06);
+  --sk-checker-a: #f7fbff;
+  --sk-checker-b: #e6eff8;
+
+  --sk-shadow-xs: 0 1px 2px rgba(20, 40, 75, 0.05);
+  --sk-shadow-sm: 0 3px 10px rgba(33, 146, 235, 0.07), 0 1px 2px rgba(20, 40, 75, 0.04);
+  --sk-shadow-md: 0 12px 32px rgba(33, 146, 235, 0.11), 0 2px 6px rgba(20, 40, 75, 0.05);
+  --sk-shadow-lg: 0 24px 60px rgba(33, 146, 235, 0.16), 0 6px 16px rgba(255, 123, 149, 0.08);
 
   --sk-r-xs: 6px;
   --sk-r-sm: 8px;
@@ -63,44 +78,55 @@
 }
 
 :root[data-theme='dark'] {
-  --sk-chrome: #18181b;
-  --sk-canvas: #111113;
-  --sk-canvas-dot: rgba(255, 255, 255, 0.075);
-  --sk-surface: #202024;
-  --sk-surface-2: #28282d;
-  --sk-surface-3: #323238;
-  --sk-glass: rgba(24, 24, 27, 0.86);
-  --sk-border: rgba(255, 255, 255, 0.09);
-  --sk-border-strong: rgba(255, 255, 255, 0.17);
-  --sk-divider: rgba(255, 255, 255, 0.065);
+  --sk-sky: #b1e0f6;
+  --sk-blue: #2192eb;
+  --sk-blossom: #fac1d7;
+  --sk-pink: #ff7b95;
 
-  --sk-text: #f3f3f6;
-  --sk-text-2: #a3a3b0;
-  --sk-text-3: #71717f;
+  /* 深色基底（午夜冷蓝炭黑，衬托极光粉蓝四色） */
+  --sk-chrome: #121824;
+  --sk-canvas: #0c111b;
+  --sk-canvas-dot: rgba(177, 224, 246, 0.11);
+  --sk-surface: #182030;
+  --sk-surface-2: #202a3d;
+  --sk-surface-3: #2a364e;
+  --sk-glass: rgba(18, 24, 36, 0.88);
+  --sk-border: rgba(177, 224, 246, 0.12);
+  --sk-border-strong: rgba(177, 224, 246, 0.22);
+  --sk-divider: rgba(177, 224, 246, 0.08);
 
-  --sk-accent: #ff9f1a;
-  --sk-accent-bright: #ffb340;
-  --sk-accent-hover: #ffad38;
-  --sk-accent-soft: rgba(255, 159, 26, 0.15);
-  --sk-accent-ring: rgba(255, 159, 26, 0.34);
-  --sk-accent-fg: #14120f;
+  --sk-text: #eef6ff;
+  --sk-text-2: #a9bfd8;
+  --sk-text-3: #6e84a3;
 
-  --sk-blue: #3b9eff;
-  --sk-blue-soft: rgba(59, 158, 255, 0.15);
+  --sk-accent: #3ea5f4;
+  --sk-accent-bright: #75c6fb;
+  --sk-accent-hover: #2192eb;
+  --sk-accent-soft: rgba(33, 146, 235, 0.22);
+  --sk-accent-ring: rgba(177, 224, 246, 0.34);
+  --sk-accent-fg: #ffffff;
+
+  --sk-blue-soft: rgba(33, 146, 235, 0.22);
+  --sk-pink-soft: rgba(255, 123, 149, 0.2);
+  --sk-pink-ring: rgba(250, 193, 215, 0.32);
+  --sk-pink-text: #fac1d7;
+  --sk-brand-grad: linear-gradient(135deg, #2192eb 0%, #6ac2fa 46%, #ff7b95 100%);
+  --sk-pastel-grad: linear-gradient(135deg, rgba(33, 146, 235, 0.18) 0%, rgba(255, 123, 149, 0.18) 100%);
+
   --sk-ok: #34d399;
-  --sk-ok-soft: rgba(52, 211, 153, 0.14);
+  --sk-ok-soft: rgba(52, 211, 153, 0.16);
   --sk-warn: #fbbf24;
-  --sk-warn-soft: rgba(251, 191, 36, 0.14);
-  --sk-err: #f87171;
-  --sk-err-soft: rgba(248, 113, 113, 0.14);
+  --sk-warn-soft: rgba(251, 191, 36, 0.16);
+  --sk-err: #ff7b95;
+  --sk-err-soft: rgba(255, 123, 149, 0.18);
 
-  --sk-checker-a: #1c1c20;
-  --sk-checker-b: #25252b;
+  --sk-checker-a: #161e2d;
+  --sk-checker-b: #1e283b;
 
-  --sk-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.32);
-  --sk-shadow-sm: 0 3px 10px rgba(0, 0, 0, 0.38);
-  --sk-shadow-md: 0 14px 36px rgba(0, 0, 0, 0.5);
-  --sk-shadow-lg: 0 28px 68px rgba(0, 0, 0, 0.65);
+  --sk-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.34);
+  --sk-shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.42);
+  --sk-shadow-md: 0 14px 36px rgba(0, 0, 0, 0.54);
+  --sk-shadow-lg: 0 28px 68px rgba(0, 0, 0, 0.68);
 }
 
 @layer base {

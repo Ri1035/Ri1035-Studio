@@ -188,7 +188,7 @@
   max-width: 520px;
   padding: 40px 28px;
   border-radius: var(--ks-radius-xl);
-  border: 1.5px dashed rgba(229, 122, 0, 0.34);
+  border: 1.5px dashed rgba(33, 146, 235, 0.34);
   background: var(--ks-bg-elevated);
   box-shadow: var(--ks-shadow-sm);
   text-align: center;
@@ -205,7 +205,7 @@
 .photo-scope .dropzone.dragging {
   border-color: var(--ks-accent);
   background: var(--sk-accent-soft);
-  box-shadow: 0 8px 28px rgba(229, 122, 0, 0.1);
+  box-shadow: 0 8px 28px rgba(33, 146, 235, 0.1);
 }
 
 .photo-scope .dropzone.dragging {
@@ -217,7 +217,7 @@
   height: 58px;
   border-radius: 16px;
   background: var(--ks-accent-soft);
-  border: 1px solid rgba(229, 122, 0, 0.14);
+  border: 1px solid rgba(33, 146, 235, 0.14);
   color: var(--ks-accent);
   display: flex;
   align-items: center;
@@ -680,7 +680,7 @@
 .film-card.active {
   border-color: var(--ks-accent);
   background: var(--sk-surface);
-  box-shadow: 0 0 0 2px rgba(229, 122, 0, 0.14);
+  box-shadow: 0 0 0 2px rgba(33, 146, 235, 0.14);
 }
 
 .film-thumb-wrap {
@@ -824,7 +824,7 @@
 
 .photo-scope .task-item.selected {
   border-color: var(--ks-accent);
-  box-shadow: 0 0 0 2px rgba(229, 122, 0, 0.12);
+  box-shadow: 0 0 0 2px rgba(33, 146, 235, 0.12);
 }
 
 .photo-scope .task-thumb-btn {
@@ -1413,7 +1413,7 @@
   border-radius: 50%;
   background: var(--sk-surface);
   color: var(--ks-accent);
-  border: 1.5px solid rgba(229, 122, 0, 0.25);
+  border: 1.5px solid rgba(33, 146, 235, 0.25);
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.25);
   display: flex;
   align-items: center;

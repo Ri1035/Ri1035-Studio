@@ -215,9 +215,10 @@ export default function HomeWorkspace() {
                 >
                   <defs>
                     <linearGradient id="skHeroGrad" x1="64" y1="30" x2="348" y2="196" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor="#ffb340" />
-                      <stop offset="52%" stopColor="#e57a00" />
-                      <stop offset="100%" stopColor="#0071e3" />
+                      <stop offset="0%" stopColor="#B1E0F6" />
+                      <stop offset="36%" stopColor="#2192EB" />
+                      <stop offset="74%" stopColor="#FAC1D7" />
+                      <stop offset="100%" stopColor="#FF7B95" />
                     </linearGradient>
                   </defs>
                   <rect
@@ -227,9 +228,9 @@ export default function HomeWorkspace() {
                     height="160"
                     rx="22"
                     fill="url(#skHeroGrad)"
-                    fillOpacity="0.12"
+                    fillOpacity="0.14"
                     stroke="url(#skHeroGrad)"
-                    strokeWidth="1.5"
+                    strokeWidth="1.6"
                     strokeDasharray="6 5"
                   />
                   <path
@@ -238,13 +239,13 @@ export default function HomeWorkspace() {
                     strokeWidth="4.5"
                     strokeLinecap="round"
                   />
-                  <line x1="114" y1="152" x2="146" y2="62" stroke="#e57a00" strokeOpacity="0.55" strokeWidth="1.2" />
-                  <line x1="224" y1="114" x2="286" y2="154" stroke="#0071e3" strokeOpacity="0.55" strokeWidth="1.2" />
-                  <circle cx="146" cy="62" r="4" fill="#e57a00" />
-                  <circle cx="286" cy="154" r="4" fill="#0071e3" />
-                  <rect x="109" y="147" width="10" height="10" rx="2" fill="var(--sk-surface)" stroke="#e57a00" strokeWidth="2" />
-                  <rect x="219" y="109" width="10" height="10" rx="2" fill="var(--sk-surface)" stroke="#e57a00" strokeWidth="2" />
-                  <rect x="309" y="73" width="10" height="10" rx="2" fill="var(--sk-surface)" stroke="#0071e3" strokeWidth="2" />
+                  <line x1="114" y1="152" x2="146" y2="62" stroke="#2192EB" strokeOpacity="0.6" strokeWidth="1.2" />
+                  <line x1="224" y1="114" x2="286" y2="154" stroke="#FF7B95" strokeOpacity="0.65" strokeWidth="1.2" />
+                  <circle cx="146" cy="62" r="4" fill="#2192EB" />
+                  <circle cx="286" cy="154" r="4" fill="#FF7B95" />
+                  <rect x="109" y="147" width="10" height="10" rx="2" fill="var(--sk-surface)" stroke="#2192EB" strokeWidth="2" />
+                  <rect x="219" y="109" width="10" height="10" rx="2" fill="var(--sk-surface)" stroke="#2192EB" strokeWidth="2" />
+                  <rect x="309" y="73" width="10" height="10" rx="2" fill="var(--sk-surface)" stroke="#FF7B95" strokeWidth="2" />
                 </svg>
                 <div className="ws-mock-floating-chip">亚像素精绘 · 6 路径 · 1.5 KB SVG</div>
               </div>
@@ -266,11 +267,11 @@ export default function HomeWorkspace() {
                   <div style={{ width: '86%' }} />
                 </div>
                 <div className="ws-mock-swatches">
-                  <span style={{ background: '#e57a00' }} />
-                  <span style={{ background: '#ffb340' }} />
-                  <span style={{ background: '#0071e3' }} />
-                  <span style={{ background: '#0f7b53' }} />
-                  <span style={{ background: '#1c1c20' }} />
+                  <span style={{ background: '#B1E0F6' }} title="#B1E0F6" />
+                  <span style={{ background: '#2192EB' }} title="#2192EB" />
+                  <span style={{ background: '#FAC1D7' }} title="#FAC1D7" />
+                  <span style={{ background: '#FF7B95' }} title="#FF7B95" />
+                  <span style={{ background: '#142033' }} title="#142033" />
                 </div>
                 <div className="ws-mock-action">内存直发至 图标 / 图片 / 拼图</div>
               </div>

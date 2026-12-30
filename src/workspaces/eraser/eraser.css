@@ -112,7 +112,7 @@
   padding: 36px 28px;
   border-radius: var(--ks-radius-xl);
   background: var(--ks-bg-elevated);
-  border: 1.5px dashed rgba(229, 122, 0, 0.34);
+  border: 1.5px dashed rgba(33, 146, 235, 0.34);
   box-shadow: var(--ks-shadow-sm);
   pointer-events: auto;
   cursor: pointer;
@@ -126,7 +126,7 @@
 .eraser-empty-card:hover {
   border-color: var(--ks-accent);
   background: var(--sk-accent-soft);
-  box-shadow: 0 8px 28px rgba(229, 122, 0, 0.1);
+  box-shadow: 0 8px 28px rgba(33, 146, 235, 0.1);
 }
 
 .eraser-empty-icon {
@@ -134,7 +134,7 @@
   height: 56px;
   border-radius: 16px;
   background: var(--ks-accent-soft);
-  border: 1px solid rgba(229, 122, 0, 0.14);
+  border: 1px solid rgba(33, 146, 235, 0.14);
   color: var(--ks-accent);
   display: flex;
   align-items: center;

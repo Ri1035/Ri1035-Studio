@@ -70,11 +70,12 @@
 
 .sk-version-tag {
   font-size: 11px;
-  font-weight: 600;
-  padding: 1px 7px;
+  font-weight: 700;
+  padding: 1px 8px;
   border-radius: var(--sk-r-pill);
-  background: var(--sk-accent-soft);
-  color: var(--sk-accent);
+  background: var(--sk-pastel-grad);
+  border: 1px solid var(--sk-pink-ring);
+  color: var(--sk-pink-text);
   font-variant-numeric: tabular-nums;
 }
 
@@ -163,14 +164,14 @@
 }
 
 .sk-tool-pill.is-active {
-  color: var(--sk-text);
-  border-color: var(--sk-accent-ring);
-  background: var(--sk-accent-soft);
+  color: var(--sk-pink-text);
+  border-color: var(--sk-pink-ring);
+  background: var(--sk-pastel-grad);
   font-weight: 600;
 }
 
 .sk-tool-pill.is-active svg {
-  color: var(--sk-accent);
+  color: var(--sk-pink);
 }
 
 .sk-tool-pill.is-icon {
@@ -191,8 +192,8 @@
   box-shadow: 0 0 0 3px var(--sk-ok-soft);
 }
 .sk-dot.accent {
-  background: var(--sk-accent);
-  box-shadow: 0 0 0 3px var(--sk-accent-soft);
+  background: var(--sk-pink);
+  box-shadow: 0 0 0 3px var(--sk-pink-soft);
 }
 
 /* ── 主体容器 ── */
@@ -400,7 +401,7 @@
 .sk-progress-fill {
   height: 100%;
   border-radius: 99px;
-  background: linear-gradient(90deg, var(--sk-accent), var(--sk-accent-bright));
+  background: var(--sk-brand-grad);
   transition: width 0.16s ease;
 }
 
@@ -766,13 +767,14 @@
 }
 
 .sk-btn-primary {
-  background: linear-gradient(180deg, var(--sk-accent-bright), var(--sk-accent));
+  background: linear-gradient(135deg, #2192eb 0%, #3aa3f2 62%, #ff7b95 155%);
   color: var(--sk-accent-fg);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  box-shadow: 0 2px 8px rgba(33, 146, 235, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.26);
 }
 
 .sk-btn-primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, var(--sk-accent), var(--sk-accent-hover));
+  background: linear-gradient(135deg, #1b86db 0%, #2d99ec 58%, #ff7b95 140%);
+  box-shadow: 0 4px 12px rgba(33, 146, 235, 0.3), 0 2px 8px rgba(255, 123, 149, 0.18);
 }
 
 .sk-btn-ghost {

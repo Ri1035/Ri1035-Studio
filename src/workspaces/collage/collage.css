@@ -2073,7 +2073,7 @@
   padding: 34px 28px;
   border-radius: 20px;
   background: var(--panel);
-  border: 1.5px dashed rgba(229, 122, 0, 0.34);
+  border: 1.5px dashed rgba(33, 146, 235, 0.34);
   box-shadow: var(--shadow);
   text-align: center;
   display: flex;
