@@ -20,7 +20,7 @@ import {
   Sun,
   Wrench,
 } from 'lucide-react'
-import { inspectAllAiModels } from '../engines/ai/modelHub'
+import { inspectAllAiModels, subscribeAiCacheChanged } from '../engines/ai/modelHub'
 import { findCommandByLocation, type CommandEntry } from '../shared/commandIndex'
 import { useRecentToolsStore } from '../shared/recentToolsStore'
 import { useSidebarStore, type SidebarStudioKey } from '../shared/sidebarStore'
@@ -129,13 +129,18 @@ export function StudioShell({ children, onPrefetchRoute, isRouting = false }: St
 
   useEffect(() => {
     let mounted = true
-    void inspectAllAiModels()
-      .then((list) => {
-        if (mounted) setCachedModelCount(list.filter((m) => m.cached).length)
-      })
-      .catch(() => {})
+    const sync = () => {
+      void inspectAllAiModels()
+        .then((list) => {
+          if (mounted) setCachedModelCount(list.filter((m) => m.cached).length)
+        })
+        .catch(() => {})
+    }
+    sync()
+    const unsub = subscribeAiCacheChanged(sync)
     return () => {
       mounted = false
+      unsub()
     }
   }, [])
 

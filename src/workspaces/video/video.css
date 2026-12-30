@@ -1190,6 +1190,25 @@
   color: var(--sk-pink);
 }
 
+.video-long-audio-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--sk-pink-soft);
+  border: 1px solid rgba(255, 123, 149, 0.28);
+  color: var(--sk-text);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.video-long-audio-tip svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--sk-pink);
+}
+
 @media (max-width: 720px) {
   .video-subnav-bar {
     padding: 8px 14px;

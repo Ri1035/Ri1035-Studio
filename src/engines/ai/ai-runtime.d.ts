@@ -22,7 +22,10 @@ export const AI_RUNTIME_BASE: string
 export const AI_ORT_WEBGPU_URL: string
 export const AI_ORT_WASM_URL: string
 export const AI_MODEL_CACHE_NAME: string
+export const AI_CACHE_EVENT_NAME: string
+export const AI_CACHE_CHANNEL_NAME: string
 
+export function notifyAiCacheChanged(): void
 export function registerAiSessionReset(fn: () => void | Promise<void>): void
 export function detectWebGpuSupport(): Promise<boolean>
 export function loadOrtRuntime(opts?: {

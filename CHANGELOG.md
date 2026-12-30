@@ -1,6 +1,18 @@
 # 更新日志
 
-版本号严格遵循两段式逢 10 进 1 规范（`v1.0` → `v1.1` → … → `v1.9` → `v2.0`）。
+版本号严格遵循两段式逢 10 进 1 规范（`v1.0` → `v1.1` → … → `v1.9` → `v2.0` → `v2.1`）。
+
+## v2.1
+
+- **全站统一 ONNX Runtime 1.22.0 与 12.4 MB 静态部署瘦身**：
+  - 将框选消除 LaMa 推理引擎统一迁至自建 Cloudflare R2 共享的 `ai-runtime/v2`（ONNX Runtime 1.22.0），通过 Cache Storage 持久化缓存 + 同源 Blob URL 完整保留多核 WASM SIMD 加速与单线程安全回退；
+  - 彻底移除 12.37 MB 本地静态目录 `public/ort/` 与冗余依赖 `onnxruntime-web@1.21.0`（连带清理 18 个依赖包），生产部署包体积由 41.8 MB 精简至约 29.4 MB。
+- **音频 AI 双引擎迁移至独立 Web Worker + 长音频友好提示**：
+  - 新增独立后台推理线程 `audioAi.worker.ts` 与协调器 `audioAiClient.ts`，将 DeepFilterNet3（48 kHz）与 UVR MDX-Net `Kim_Vocal_2`（WebGPU 优先 / WASM SIMD 回退）重计算彻底移出主线程，PCM 缓冲经 Transferable 零拷贝收发；
+  - 点击「取消」时可直接终止 Worker 瞬间中断长任务并立刻回收 WASM / GPU 内存；音频超过 5 分钟时自动展示时长检测与后台运行提示条。
+- **跨线程模型缓存状态实时联动与单测扩展**：
+  - 新增基于自定义事件 + `BroadcastChannel` 的跨线程模型缓存广播，任意工坊或独立 Worker 完成模型缓存/清理后，顶栏「模型与外观 (N)」徽标与弹窗卡片实时同步；
+  - 补充开发工具颜色空间/相对时间与 `v2.1` 架构升级回归单测。
 
 ## v2.0
 

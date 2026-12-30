@@ -24,6 +24,7 @@ import {
   inspectAllAiModels,
   prefetchAiModel,
   probeWebGpu,
+  subscribeAiCacheChanged,
   type AiModelId,
   type AiModelStatus,
 } from '../engines/ai/modelHub'
@@ -119,19 +120,24 @@ export function AiModelCenterModal({
   useEffect(() => {
     if (!open) return
     let active = true
-    void Promise.all([inspectAllAiModels(), probeWebGpu()]).then(([list, gpu]) => {
-      if (!active) return
-      const next = createInitialStatuses()
-      for (const item of list) next[item.id] = item
-      setStatuses(next)
-      setHasWebGpu(gpu)
-    })
+    const sync = () => {
+      void Promise.all([inspectAllAiModels(), probeWebGpu()]).then(([list, gpu]) => {
+        if (!active) return
+        const next = createInitialStatuses()
+        for (const item of list) next[item.id] = item
+        setStatuses(next)
+        setHasWebGpu(gpu)
+      })
+    }
+    sync()
+    const unsub = subscribeAiCacheChanged(sync)
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => {
       active = false
+      unsub()
       window.removeEventListener('keydown', onKey)
     }
   }, [open, onClose])

@@ -1,3 +1,4 @@
+import { notifyAiCacheChanged } from '../../ai/modelHub'
 import type { ModelSource } from '../types'
 
 export const R2_BASE = 'https://pub-28dc9380f7924f1c8c373137944c8a38.r2.dev'
@@ -65,6 +66,7 @@ async function putCache(bytes: Uint8Array): Promise<void> {
         },
       }),
     )
+    notifyAiCacheChanged()
   } catch {
     /* 配额不足时不致命 */
   }

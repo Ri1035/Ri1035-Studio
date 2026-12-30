@@ -32,6 +32,55 @@ export interface AiModelStatus {
 
 export const AI_R2_VECTOR_ROOT = 'https://pub-fd9dfde9afe14a91be8d1ec991954f07.r2.dev/'
 export const AI_R2_ERASER_ROOT = 'https://pub-28dc9380f7924f1c8c373137944c8a38.r2.dev/'
+export const AI_CACHE_CHANGED_EVENT = 'studio:ai-cache-changed'
+export const AI_CACHE_CHANNEL_NAME = 'ri1035-studio-ai-cache'
+
+/** 通知当前页与跨 Worker 监听器：AI 模型缓存状态已变更 */
+export function notifyAiCacheChanged(): void {
+  try {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent(AI_CACHE_CHANGED_EVENT))
+    }
+  } catch {
+    /* ignore */
+  }
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const ch = new BroadcastChannel(AI_CACHE_CHANNEL_NAME)
+      ch.postMessage({ ts: Date.now() })
+      ch.close()
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+/** 订阅 AI 模型缓存状态变更（同时监听本窗口事件与独立 Worker 广播） */
+export function subscribeAiCacheChanged(listener: () => void): () => void {
+  const onEvt = () => listener()
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener(AI_CACHE_CHANGED_EVENT, onEvt)
+  }
+  let ch: BroadcastChannel | null = null
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      ch = new BroadcastChannel(AI_CACHE_CHANNEL_NAME)
+      ch.onmessage = onEvt
+    }
+  } catch {
+    ch = null
+  }
+  return () => {
+    if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+      window.removeEventListener(AI_CACHE_CHANGED_EVENT, onEvt)
+    }
+    try {
+      ch?.close()
+    } catch {
+      /* ignore */
+    }
+  }
+}
 
 export const AI_MODELS: readonly AiModelDescriptor[] = [
   {
@@ -66,7 +115,7 @@ export const AI_MODELS: readonly AiModelDescriptor[] = [
     sizeLabel: '198 MB',
     bytesEstimate: 208_000_000,
     license: 'Apache-2.0',
-    backendHint: '多核 WASM SIMD（隔离 Worker）',
+    backendHint: 'ONNX Runtime 1.22 · 多核 WASM SIMD（隔离 Worker）',
     scope: '框选消除（默认 PatchMatch 零下载）',
     cacheName: 'koka-eraser-model-v1',
     cacheUrl: '/__model__/lama_fp32.onnx',
@@ -140,6 +189,7 @@ export async function clearSingleAiModel(id: AiModelId): Promise<void> {
   try {
     const cache = await caches.open(desc.cacheName)
     await cache.delete(desc.cacheUrl)
+    notifyAiCacheChanged()
   } catch {
     /* ignore */
   }
@@ -160,6 +210,7 @@ export async function clearAllStudioAiCaches(): Promise<void> {
       /* ignore */
     }
   }
+  notifyAiCacheChanged()
 }
 
 export async function prefetchAiModel(
@@ -207,6 +258,7 @@ export async function prefetchAiModel(
         },
       }),
     )
+    notifyAiCacheChanged()
   }
   onProgress?.(100, bytes.byteLength, bytes.byteLength)
 }

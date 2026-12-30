@@ -10,11 +10,10 @@ interface WorkerReq {
   grow: number
   rects: EraserRect[]
   data: Uint8ClampedArray
-  origin: string
 }
 
 self.onmessage = async (ev: MessageEvent<WorkerReq>) => {
-  const { id, engine, width, height, grow, rects, data, origin } = ev.data
+  const { id, engine, width, height, grow, rects, data } = ev.data
   const onProgress = (progress: number, label: string) => {
     self.postMessage({ id, type: 'progress', progress, label })
   }
@@ -23,8 +22,7 @@ self.onmessage = async (ev: MessageEvent<WorkerReq>) => {
     let out: Uint8ClampedArray
     if (engine === 'ai') {
       const mask = maskFromRects(width, height, rects, { grow })
-      const wasmBaseUrl = new URL('/ort/', origin).href
-      out = await runLamaInpaint(data, width, height, mask, loadOrtWasm, wasmBaseUrl, { onProgress })
+      out = await runLamaInpaint(data, width, height, mask, loadOrtWasm, undefined, { onProgress })
     } else {
       out = inpaintRegion(data, width, height, rects, {
         quality: 'standard',

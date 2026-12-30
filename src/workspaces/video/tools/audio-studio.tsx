@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   CheckCircle2,
+  Clock,
   Cpu,
   Download,
   HardDrive,
@@ -27,6 +28,8 @@ import { QUALITY_OPTIONS } from '../../../engines/video/lib/ffmpegCommands'
 import {
   buildFastDenoiseFilter,
   DFN3_WASM_URL,
+  formatAudioDurationMinutes,
+  isLongAudioDuration,
   runDeepFilterDenoise,
   type FastDenoisePresetId,
 } from '../../../engines/video/lib/audioDenoise'
@@ -38,11 +41,41 @@ import {
   type FastVocalTarget,
 } from '../../../engines/video/lib/vocalSeparator'
 import { isModelUrlCached } from '../../../engines/ai/ai-runtime.js'
-import { probeWebGpu } from '../../../engines/ai/modelHub'
+import { probeWebGpu, subscribeAiCacheChanged } from '../../../engines/ai/modelHub'
 import { buildSafeOutputFileName } from '../../../engines/video/lib/outputName'
 import { downloadBlob, formatFileSize } from '../../../engines/video/lib/utils'
 import { addHistory, updateHistory } from '../../../engines/video/lib/history'
 import { addErrorLog } from '../../../engines/video/lib/errorLog'
+
+/** 轻量探测音视频文件时长（秒），仅用于长音频友好提示，失败静默返回 null */
+function probeMediaDuration(file: File): Promise<number | null> {
+  return new Promise((resolve) => {
+    if (typeof document === 'undefined') {
+      resolve(null)
+      return
+    }
+    const url = URL.createObjectURL(file)
+    const media = document.createElement(file.type.startsWith('video/') ? 'video' : 'audio')
+    media.preload = 'metadata'
+    const finish = (sec: number | null) => {
+      media.onloadedmetadata = null
+      media.onerror = null
+      media.src = ''
+      URL.revokeObjectURL(url)
+      resolve(sec && Number.isFinite(sec) ? sec : null)
+    }
+    const timer = window.setTimeout(() => finish(null), 5000)
+    media.onloadedmetadata = () => {
+      window.clearTimeout(timer)
+      finish(media.duration)
+    }
+    media.onerror = () => {
+      window.clearTimeout(timer)
+      finish(null)
+    }
+    media.src = url
+  })
+}
 import { useI18n } from '../i18n'
 
 /* ============================================================================
@@ -189,11 +222,27 @@ export function AudioDenoiseTool() {
   const [aiStage, setAiStage] = useState('')
   const [aiErr, setAiErr] = useState('')
   const [aiResult, setAiResult] = useState<{ blob: Blob; name: string; durationMs: number; inputSize: number } | null>(null)
+  const [fileDurationSec, setFileDurationSec] = useState<number | null>(null)
   const abortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
-    void isModelUrlCached(DFN3_WASM_URL).then(setAiCached).catch(() => setAiCached(false))
+    const sync = () => {
+      void isModelUrlCached(DFN3_WASM_URL).then(setAiCached).catch(() => setAiCached(false))
+    }
+    sync()
+    return subscribeAiCacheChanged(sync)
   }, [])
+
+  useEffect(() => {
+    if (!file) return
+    let active = true
+    void probeMediaDuration(file).then((sec) => {
+      if (active) setFileDurationSec(sec)
+    })
+    return () => {
+      active = false
+    }
+  }, [file])
 
   // 原文件 A/B 对比播放 URL
   const origUrl = useMemo(() => (file ? URL.createObjectURL(file) : ''), [file])
@@ -398,10 +447,12 @@ export function AudioDenoiseTool() {
             selectedFiles={file ? [file] : []}
             onFilesSelected={(f) => {
               setFile(f[0])
+              setFileDurationSec(null)
               resetAll()
             }}
             onRemove={() => {
               setFile(null)
+              setFileDurationSec(null)
               resetAll()
             }}
           />
@@ -411,8 +462,17 @@ export function AudioDenoiseTool() {
               <HardDrive size={14} />
               <span>
                 {aiCached
-                  ? 'DeepFilterNet3 WASM SIMD（32.6 MB）已缓存至本机，全程离线 48kHz 播客级人声降噪。'
-                  : 'DeepFilterNet3（32.6 MB · MIT/Apache-2.0）仅在点击开始时从自建 R2 桶按需拉取一次并永久缓存于本机浏览器，可在顶栏「模型与外观中心」管理。'}
+                  ? 'DeepFilterNet3 WASM SIMD（32.6 MB）已缓存至本机，已在独立后台线程离线执行 48kHz 播客级降噪，不阻塞界面且支持随时中断。'
+                  : 'DeepFilterNet3（32.6 MB · MIT/Apache-2.0）在独立后台线程运行，仅首次点击时从自建 R2 按需拉取并永久缓存，可在顶栏「模型与外观」管理。'}
+              </span>
+            </div>
+          )}
+
+          {engine === 'ai' && file && isLongAudioDuration(fileDurationSec) && fileDurationSec !== null && (
+            <div className="video-long-audio-tip mt-3">
+              <Clock size={14} />
+              <span>
+                检测到较长音频（约 <strong>{formatAudioDurationMinutes(fileDurationSec)}</strong>）：AI 推理已运行于独立后台线程以保持页面流畅，并支持随时一键中断；如需极速出片可切换「极速频谱降噪」或先用「时间轴剪辑」分段处理。
               </span>
             </div>
           )}
@@ -608,12 +668,28 @@ export function VocalSeparationTool() {
   const [aiStage, setAiStage] = useState('')
   const [aiErr, setAiErr] = useState('')
   const [aiResult, setAiResult] = useState<AiVocalSeparationResult | null>(null)
+  const [fileDurationSec, setFileDurationSec] = useState<number | null>(null)
   const abortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
-    void isModelUrlCached(KIM_VOCAL_2_URL).then(setAiCached).catch(() => setAiCached(false))
+    const sync = () => {
+      void isModelUrlCached(KIM_VOCAL_2_URL).then(setAiCached).catch(() => setAiCached(false))
+    }
+    sync()
     void probeWebGpu().then(setHasWebGpu).catch(() => setHasWebGpu(false))
+    return subscribeAiCacheChanged(sync)
   }, [])
+
+  useEffect(() => {
+    if (!file) return
+    let active = true
+    void probeMediaDuration(file).then((sec) => {
+      if (active) setFileDurationSec(sec)
+    })
+    return () => {
+      active = false
+    }
+  }, [file])
 
   const vocalsUrl = useMemo(() => (aiResult ? URL.createObjectURL(aiResult.vocalsBlob) : ''), [aiResult])
   const instUrl = useMemo(() => (aiResult ? URL.createObjectURL(aiResult.instrumentalBlob) : ''), [aiResult])
@@ -831,10 +907,12 @@ export function VocalSeparationTool() {
             selectedFiles={file ? [file] : []}
             onFilesSelected={(f) => {
               setFile(f[0])
+              setFileDurationSec(null)
               resetAll()
             }}
             onRemove={() => {
               setFile(null)
+              setFileDurationSec(null)
               resetAll()
             }}
           />
@@ -843,7 +921,7 @@ export function VocalSeparationTool() {
             <div className="video-model-banner mt-4">
               <Cpu size={14} />
               <span>
-                UVR MDX-Net <strong>Kim_Vocal_2</strong>（63.7 MB · MIT）：一次本地推理同时输出<strong>纯净人声 + 纯伴奏</strong>双轨。
+                UVR MDX-Net <strong>Kim_Vocal_2</strong>（63.7 MB · MIT）：独立后台线程一次推理同时输出<strong>纯净人声 + 纯伴奏</strong>双轨，支持随时中断。
                 当前加速：{hasWebGpu ? 'WebGPU 可用（推荐，约 10~25s）' : 'WASM SIMD（无独立 WebGPU 时耗时略长）'} ·{' '}
                 {aiCached ? '模型已缓存在本地' : '首次点击时从自建 R2 按需下载并永久缓存'}。
               </span>
@@ -853,6 +931,15 @@ export function VocalSeparationTool() {
               <Zap size={14} />
               <span>
                 零下载快速体验：采用立体声中置相减/增强算法（1 秒出片），仅适用于标准立体声居中人声歌曲；如需录音室级纯净干声与伴奏，请切换左侧「AI 专业双轨分离」。
+              </span>
+            </div>
+          )}
+
+          {engine === 'ai' && file && isLongAudioDuration(fileDurationSec) && fileDurationSec !== null && (
+            <div className="video-long-audio-tip mt-3">
+              <Clock size={14} />
+              <span>
+                检测到较长音频（约 <strong>{formatAudioDurationMinutes(fileDurationSec)}</strong>）：UVR 推理将在独立后台线程运行（不卡界面，可随时秒断），整首长音频会占用较多本地显存/内存，建议超长音轨先用「时间轴剪辑」分段后分离。
               </span>
             </div>
           )}

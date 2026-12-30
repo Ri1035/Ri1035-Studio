@@ -74,7 +74,6 @@ export async function runEraserInpaint(opts: {
           grow,
           rects,
           data: payload,
-          origin: globalThis.location.origin,
         },
         [payload.buffer],
       )
@@ -84,8 +83,7 @@ export async function runEraserInpaint(opts: {
   // Worker 不可用时回退执行
   if (engine === 'ai') {
     const mask = maskFromRects(width, height, rects, { grow })
-    const wasmBaseUrl = new URL('/ort/', globalThis.location.origin).href
-    return runLamaInpaint(data, width, height, mask, loadOrtWasm, wasmBaseUrl, { onProgress })
+    return runLamaInpaint(data, width, height, mask, loadOrtWasm, undefined, { onProgress })
   }
 
   return inpaintRegion(data, width, height, rects, {

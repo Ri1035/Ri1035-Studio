@@ -1,7 +1,18 @@
+import {
+  AI_ORT_WASM_URL,
+  AI_RUNTIME_BASE,
+  fetchCachedBytes,
+  registerAiSessionReset,
+} from '../../ai/ai-runtime.js'
 import type { EraserProgressCb } from '../types'
 import { downloadModelToCache, fmtMB, getCachedModel } from './model'
 
 const TILE = 512
+
+export const LAMA_ORT_MJS_URL = `${AI_RUNTIME_BASE}ort-wasm-simd-threaded.mjs`
+export const LAMA_ORT_WASM_URL = `${AI_RUNTIME_BASE}ort-wasm-simd-threaded.wasm`
+
+type OrtWasmPaths = string | { mjs?: string; wasm?: string }
 
 type OrtSession = {
   inputNames: readonly string[]
@@ -12,7 +23,7 @@ type OrtSession = {
 type OrtModule = {
   env: {
     logLevel: string
-    wasm: { numThreads: number; wasmPaths: string }
+    wasm: { numThreads: number; wasmPaths: OrtWasmPaths; simd?: boolean }
   }
   InferenceSession: {
     create(buffer: Uint8Array, options: Record<string, unknown>): Promise<OrtSession>
@@ -23,6 +34,36 @@ type OrtModule = {
 let session: OrtSession | null = null
 let loading: Promise<OrtSession> | null = null
 let ortModule: OrtModule | null = null
+let cachedBlobWasmPaths: { mjs: string; wasm: string } | null = null
+
+registerAiSessionReset(() => {
+  session = null
+  loading = null
+  if (cachedBlobWasmPaths) {
+    try {
+      URL.revokeObjectURL(cachedBlobWasmPaths.mjs)
+      URL.revokeObjectURL(cachedBlobWasmPaths.wasm)
+    } catch {
+      /* ignore */
+    }
+    cachedBlobWasmPaths = null
+  }
+})
+
+async function ensureR2WasmBlobPaths(): Promise<{ mjs: string; wasm: string }> {
+  if (cachedBlobWasmPaths) return cachedBlobWasmPaths
+  const [mjsRes, wasmRes] = await Promise.all([
+    fetchCachedBytes(LAMA_ORT_MJS_URL, 'text/javascript'),
+    fetchCachedBytes(LAMA_ORT_WASM_URL, 'application/wasm'),
+  ])
+  const mjsCopy = new Uint8Array(mjsRes.bytes)
+  const wasmCopy = new Uint8Array(wasmRes.bytes)
+  cachedBlobWasmPaths = {
+    mjs: URL.createObjectURL(new Blob([mjsCopy.buffer], { type: 'text/javascript' })),
+    wasm: URL.createObjectURL(new Blob([wasmCopy.buffer], { type: 'application/wasm' })),
+  }
+  return cachedBlobWasmPaths
+}
 
 async function ensureBytes(onProgress: EraserProgressCb): Promise<Uint8Array> {
   const cached = await getCachedModel()
@@ -49,11 +90,12 @@ function resolveLamaThreads(): number {
 }
 
 /**
- * 加载并缓存 LaMa ONNX 会话（在隔离 Worker 内从同源 /ort/ 加载，支持多核 WASM SIMD 加速与单线程回退）。
+ * 加载并缓存 LaMa ONNX 会话（统一使用自建 R2 的 ONNX Runtime 1.22.0 + Cache Storage 缓存，
+ * 同源 Blob URL 支撑多核 WASM SIMD 加速，若浏览器限制则自动回退单线程 WASM SIMD）。
  */
 export async function loadLamaSession(
-  loadOrt: () => Promise<OrtModule>,
-  wasmBaseUrl: string,
+  loadOrt: () => Promise<OrtModule> = loadOrtWasm,
+  wasmBaseUrl?: string,
   onProgress: EraserProgressCb = () => {},
 ): Promise<{ ort: OrtModule; session: OrtSession }> {
   if (session && ortModule) return { ort: ortModule, session }
@@ -61,20 +103,39 @@ export async function loadLamaSession(
 
   loading = (async () => {
     const threads = resolveLamaThreads()
-    onProgress(0.01, threads > 1 ? `初始化多核 WASM 引擎（${threads} 线程）` : '初始化 WASM 推理引擎')
+    onProgress(
+      0.01,
+      threads > 1 ? `加载共享 ORT 1.22 多核引擎（${threads} 线程）` : '加载共享 ORT 1.22 WASM 引擎',
+    )
     if (!ortModule) {
       ortModule = await loadOrt()
-      ortModule.env.wasm.numThreads = threads
-      ortModule.env.wasm.wasmPaths = wasmBaseUrl
       ortModule.env.logLevel = 'error'
+      ortModule.env.wasm.simd = true
     }
+
+    const wasmPaths: OrtWasmPaths = wasmBaseUrl || (await ensureR2WasmBlobPaths())
+    ortModule.env.wasm.numThreads = threads
+    ortModule.env.wasm.wasmPaths = wasmPaths
+
     const bytes = await ensureBytes(onProgress)
     onProgress(0.82, '编译模型（首次约 8–20 秒）')
-    session = await ortModule.InferenceSession.create(bytes, {
-      executionProviders: ['wasm'],
-      graphOptimizationLevel: 'all',
-    })
-    onProgress(1, threads > 1 ? `AI 引擎就绪（${threads} 核加速）` : 'AI 引擎就绪')
+    try {
+      session = await ortModule.InferenceSession.create(bytes, {
+        executionProviders: ['wasm'],
+        graphOptimizationLevel: 'all',
+      })
+      onProgress(1, threads > 1 ? `AI 引擎就绪（${threads} 核加速）` : 'AI 引擎就绪')
+    } catch (err) {
+      if (threads <= 1) throw err
+      console.warn('LaMa 多核 WASM 初始化受限，自动回退单线程 WASM SIMD：', err)
+      ortModule.env.wasm.numThreads = 1
+      ortModule.env.wasm.wasmPaths = AI_RUNTIME_BASE
+      session = await ortModule.InferenceSession.create(bytes, {
+        executionProviders: ['wasm'],
+        graphOptimizationLevel: 'all',
+      })
+      onProgress(1, 'AI 引擎就绪（单线程 WASM SIMD）')
+    }
     return session
   })()
 
@@ -128,8 +189,10 @@ function resizeMask(src: Uint8Array, sw: number, sh: number, dw: number, dh: num
 }
 
 export const loadOrtWasm = async (): Promise<OrtModule> => {
-  const mod = await import('onnxruntime-web/wasm')
-  return mod as unknown as OrtModule
+  const mod = await import(/* @vite-ignore */ AI_ORT_WASM_URL)
+  const ort = mod && mod.InferenceSession ? mod : mod?.default || mod
+  if (!ort || !ort.InferenceSession) throw new Error('共享 ONNX Runtime 1.22 模块加载失败')
+  return ort as OrtModule
 }
 
 export async function runLamaInpaint(
@@ -137,8 +200,8 @@ export async function runLamaInpaint(
   w: number,
   h: number,
   fullMask: Uint8Array,
-  loadOrt: () => Promise<OrtModule>,
-  wasmBaseUrl: string,
+  loadOrt: () => Promise<OrtModule> = loadOrtWasm,
+  wasmBaseUrl?: string,
   opts: { onProgress?: EraserProgressCb; margin?: number } = {},
 ): Promise<Uint8ClampedArray> {
   const onProgress = opts.onProgress ?? (() => {})

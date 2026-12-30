@@ -4,7 +4,7 @@
  * 完整保留服务端 COOP: same-origin 与 COEP: credentialless 跨源隔离头。
  */
 
-const SHELL_CACHE = 'ri1035-studio-shell-v2.0'
+const SHELL_CACHE = 'ri1035-studio-shell-v2.1'
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -44,7 +44,6 @@ function isImmutableSameOriginAsset(pathname) {
   return (
     pathname.startsWith('/assets/') ||
     pathname.startsWith('/vendor/') ||
-    pathname.startsWith('/ort/') ||
     pathname.startsWith('/ffmpeg-core/') ||
     pathname.startsWith('/ffmpeg-core-mt/')
   )

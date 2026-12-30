@@ -17,6 +17,24 @@ export const AI_RUNTIME_BASE = AI_R2_ROOT + 'ai-runtime/v2/';
 export const AI_ORT_WEBGPU_URL = AI_RUNTIME_BASE + 'ort.webgpu.min.mjs';
 export const AI_ORT_WASM_URL = AI_RUNTIME_BASE + 'ort.wasm.min.mjs';
 export const AI_MODEL_CACHE_NAME = 'vk-ai-models-v1';
+export const AI_CACHE_EVENT_NAME = 'studio:ai-cache-changed';
+export const AI_CACHE_CHANNEL_NAME = 'ri1035-studio-ai-cache';
+
+/** 向当前窗口及跨线程 BroadcastChannel 广播模型缓存变动，驱动顶栏徽标实时刷新 */
+export function notifyAiCacheChanged() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent(AI_CACHE_EVENT_NAME));
+    }
+  } catch {}
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const ch = new BroadcastChannel(AI_CACHE_CHANNEL_NAME);
+      ch.postMessage({ ts: Date.now() });
+      ch.close();
+    }
+  } catch {}
+}
 
 let webGpuProbePromise = null;
 let ortWebGpu = null;
@@ -162,6 +180,7 @@ export async function clearAllAiCaches() {
   try {
     if (typeof caches !== 'undefined') await caches.delete(AI_MODEL_CACHE_NAME);
   } catch {}
+  notifyAiCacheChanged();
 }
 
 /** 带 Cache API 持久化与流式字节进度回调的二进制拉取器 */
@@ -217,6 +236,7 @@ export async function fetchCachedBytes(url, contentType, onBytes) {
         status: 200,
         headers: { 'Content-Type': contentType || 'application/octet-stream' }
       }));
+      notifyAiCacheChanged();
     } catch (e) {
       console.warn('AI 模型写入本地缓存跳过（可能是隐私模式或配额限制）', e);
     }

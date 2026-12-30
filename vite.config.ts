@@ -27,7 +27,6 @@ export default defineConfig({
       '@jsquash/oxipng',
       '@jsquash/resize',
       'gifsicle-wasm-browser',
-      'onnxruntime-web',
       '@ffmpeg/ffmpeg',
       '@ffmpeg/util',
     ],

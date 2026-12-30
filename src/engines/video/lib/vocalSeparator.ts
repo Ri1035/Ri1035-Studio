@@ -13,6 +13,7 @@ import {
   type OrtSessionLike,
 } from '../../ai/ai-runtime.js'
 import { AI_R2_VECTOR_ROOT } from '../../ai/modelHub'
+import { canUseAudioAiWorker, runVocalSeparationInWorker } from './audioAiClient'
 import { convertWavBlobIfNeeded, decodeMediaToPcm, encodeFloat32ToWavBlob } from './audioCodec'
 import { PffftSTFT } from './pffftStft.js'
 
@@ -172,12 +173,9 @@ export async function runAiVocalSeparation(
     if (signal?.aborted) throw new Error('已取消处理')
   }
 
-  const { ort, session, stft, backend } = await ensureMdxSession(onProgress)
-  checkAbort()
-
-  onProgress?.(34, '解码并重采样至 44.1 kHz 立体声…')
+  onProgress?.(4, '解码并重采样至 44.1 kHz 立体声…')
   const decoded = await decodeMediaToPcm(file, KIM_VOCAL_2_CONFIG.sampleRate, 2, (msg) =>
-    onProgress?.(35, msg),
+    onProgress?.(6, msg),
   )
   checkAbort()
 
@@ -185,7 +183,84 @@ export async function runAiVocalSeparation(
   const numSamples = rawChannels[0]?.length ?? 0
   if (numSamples === 0) throw new Error('音频轨道为空，无法分离')
 
-  // 归一化到安全幅度空间，同时记录 gain 以便相减计算纯伴奏时幅度严丝合缝
+  const stereoInput: [Float32Array, Float32Array] = [rawChannels[0], rawChannels[1] ?? rawChannels[0]]
+  let safeVocals: Float32Array[]
+  let safeInst: Float32Array[]
+  let backend: 'webgpu' | 'wasm'
+
+  if (canUseAudioAiWorker()) {
+    try {
+      const workerRes = await runVocalSeparationInWorker(stereoInput, {
+        overlap,
+        signal,
+        onProgress,
+      })
+      safeVocals = workerRes.vocals
+      safeInst = workerRes.instrumental
+      backend = workerRes.backend
+    } catch (err) {
+      if (err instanceof Error && err.message === 'WORKER_UNAVAILABLE') {
+        const fallbackRes = await runVocalSeparationOnMainThread(stereoInput, {
+          overlap,
+          signal,
+          onProgress,
+        })
+        safeVocals = fallbackRes.vocals
+        safeInst = fallbackRes.instrumental
+        backend = fallbackRes.backend
+      } else {
+        throw err
+      }
+    }
+  } else {
+    const fallbackRes = await runVocalSeparationOnMainThread(stereoInput, {
+      overlap,
+      signal,
+      onProgress,
+    })
+    safeVocals = fallbackRes.vocals
+    safeInst = fallbackRes.instrumental
+    backend = fallbackRes.backend
+  }
+
+  checkAbort()
+  onProgress?.(92, outputFormat === 'wav' ? '封装双轨无损 WAV…' : `编码输出双轨 ${outputFormat.toUpperCase()}…`)
+  const vocalsWav = encodeFloat32ToWavBlob(safeVocals, KIM_VOCAL_2_CONFIG.sampleRate)
+  const instWav = encodeFloat32ToWavBlob(safeInst, KIM_VOCAL_2_CONFIG.sampleRate)
+
+  const [vocalsBlob, instrumentalBlob] = await Promise.all([
+    convertWavBlobIfNeeded(vocalsWav, outputFormat, outputBitrate),
+    convertWavBlobIfNeeded(instWav, outputFormat, outputBitrate),
+  ])
+
+  onProgress?.(100, '人声与伴奏分离完成')
+
+  return {
+    vocalsBlob,
+    instrumentalBlob,
+    backend,
+    durationSec: numSamples / KIM_VOCAL_2_CONFIG.sampleRate,
+    elapsedMs: Math.round(performance.now() - startTime),
+  }
+}
+
+async function runVocalSeparationOnMainThread(
+  rawChannels: [Float32Array, Float32Array],
+  opts: {
+    overlap: number
+    signal?: AbortSignal
+    onProgress?: (pct: number, stage: string) => void
+  },
+): Promise<{ vocals: Float32Array[]; instrumental: Float32Array[]; backend: 'webgpu' | 'wasm' }> {
+  const { overlap, signal, onProgress } = opts
+  const checkAbort = () => {
+    if (signal?.aborted) throw new Error('已取消处理')
+  }
+
+  const { ort, session, stft, backend } = await ensureMdxSession(onProgress)
+  checkAbort()
+
+  const numSamples = rawChannels[0].length
   const peak = peakAbs(rawChannels)
   const normGain = peak > 0.9 ? 0.9 / peak : 1
   const mixNorm: [Float32Array, Float32Array] = [
@@ -205,7 +280,6 @@ export async function runAiVocalSeparation(
   const padRight = genSize + trim - (numSamples % genSize)
   const paddedLen = trim + numSamples + padRight
 
-  // 前后留白零填充（左右声道拼接扁平缓冲）
   const padded = new Float32Array(2 * paddedLen)
   padded.set(mixNorm[0], trim)
   padded.set(mixNorm[1], paddedLen + trim)
@@ -273,25 +347,9 @@ export async function runAiVocalSeparation(
     instR[i] = (mixNorm[1][i] - vR * compensate) * invGain
   }
 
-  const safeVocals = clampNormalize([vocalsL, vocalsR])
-  const safeInst = clampNormalize([instL, instR])
-
-  onProgress?.(92, outputFormat === 'wav' ? '封装双轨无损 WAV…' : `编码输出双轨 ${outputFormat.toUpperCase()}…`)
-  const vocalsWav = encodeFloat32ToWavBlob(safeVocals, KIM_VOCAL_2_CONFIG.sampleRate)
-  const instWav = encodeFloat32ToWavBlob(safeInst, KIM_VOCAL_2_CONFIG.sampleRate)
-
-  const [vocalsBlob, instrumentalBlob] = await Promise.all([
-    convertWavBlobIfNeeded(vocalsWav, outputFormat, outputBitrate),
-    convertWavBlobIfNeeded(instWav, outputFormat, outputBitrate),
-  ])
-
-  onProgress?.(100, '人声与伴奏分离完成')
-
   return {
-    vocalsBlob,
-    instrumentalBlob,
+    vocals: clampNormalize([vocalsL, vocalsR]),
+    instrumental: clampNormalize([instL, instR]),
     backend,
-    durationSec: numSamples / KIM_VOCAL_2_CONFIG.sampleRate,
-    elapsedMs: Math.round(performance.now() - startTime),
   }
 }

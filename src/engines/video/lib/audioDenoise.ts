@@ -5,7 +5,23 @@
  */
 import { fetchCachedBytes, registerAiSessionReset } from '../../ai/ai-runtime.js'
 import { AI_R2_VECTOR_ROOT } from '../../ai/modelHub'
+import { canUseAudioAiWorker, runDeepFilterInWorker } from './audioAiClient'
 import { convertWavBlobIfNeeded, decodeMediaToPcm, encodeFloat32ToWavBlob } from './audioCodec'
+
+/** 超过 5 分钟的长音频触发后台线程与分段建议提示 */
+export const LONG_AUDIO_THRESHOLD_SEC = 300
+
+export function isLongAudioDuration(durationSec: number | null | undefined): boolean {
+  return typeof durationSec === 'number' && Number.isFinite(durationSec) && durationSec >= LONG_AUDIO_THRESHOLD_SEC
+}
+
+export function formatAudioDurationMinutes(durationSec: number): string {
+  const safe = Math.max(0, Math.round(durationSec))
+  const min = Math.floor(safe / 60)
+  const sec = safe % 60
+  if (min <= 0) return `${sec} 秒`
+  return sec > 0 ? `${min} 分 ${sec} 秒` : `${min} 分钟`
+}
 
 export type FastDenoisePresetId = 'speech' | 'hum' | 'wind' | 'mild'
 
@@ -173,19 +189,77 @@ export async function runDeepFilterDenoise(
     if (signal?.aborted) throw new Error('已取消处理')
   }
 
+  onProgress?.(4, '解码并重采样至 48 kHz…')
+  const decoded = await decodeMediaToPcm(file, 48000, 'keep', (msg) => onProgress?.(6, msg))
+  checkAbort()
+
+  const totalSamples = decoded.channels[0]?.length ?? 0
+  let outChannels: Float32Array[]
+
+  if (canUseAudioAiWorker()) {
+    try {
+      outChannels = await runDeepFilterInWorker(decoded.channels, {
+        attenuationLimit,
+        postFilterBeta,
+        signal,
+        onProgress,
+      })
+    } catch (err) {
+      if (err instanceof Error && err.message === 'WORKER_UNAVAILABLE') {
+        outChannels = await runDeepFilterOnMainThread(decoded.channels, {
+          attenuationLimit,
+          postFilterBeta,
+          signal,
+          onProgress,
+        })
+      } else {
+        throw err
+      }
+    }
+  } else {
+    outChannels = await runDeepFilterOnMainThread(decoded.channels, {
+      attenuationLimit,
+      postFilterBeta,
+      signal,
+      onProgress,
+    })
+  }
+
+  checkAbort()
+  onProgress?.(93, outputFormat === 'wav' ? '封装无损 WAV…' : `编码输出 ${outputFormat.toUpperCase()}…`)
+  const wavBlob = encodeFloat32ToWavBlob(outChannels, 48000)
+  const finalBlob = await convertWavBlobIfNeeded(wavBlob, outputFormat, outputBitrate)
+  onProgress?.(100, 'AI 深度降噪完成')
+
+  return {
+    blob: finalBlob,
+    sampleRate: 48000,
+    durationSec: totalSamples / 48000,
+  }
+}
+
+async function runDeepFilterOnMainThread(
+  channels: Float32Array[],
+  opts: {
+    attenuationLimit: number
+    postFilterBeta: number
+    signal?: AbortSignal
+    onProgress?: (pct: number, stage: string) => void
+  },
+): Promise<Float32Array[]> {
+  const { attenuationLimit, postFilterBeta, signal, onProgress } = opts
+  const checkAbort = () => {
+    if (signal?.aborted) throw new Error('已取消处理')
+  }
+
   const wasm = await ensureDfnWasm(onProgress)
   checkAbort()
 
-  onProgress?.(30, '解码并重采样至 48 kHz…')
-  const decoded = await decodeMediaToPcm(file, 48000, 'keep', (msg) => onProgress?.(32, msg))
-  checkAbort()
-
   const outChannels: Float32Array[] = []
-  const totalChannels = decoded.channels.length
-  const totalSamples = decoded.channels[0]?.length ?? 0
+  const totalChannels = channels.length
 
   for (let ch = 0; ch < totalChannels; ch++) {
-    const input = decoded.channels[ch]
+    const input = channels[ch]
     const handle = wasm.df_create_default(attenuationLimit)
     try {
       if (postFilterBeta > 0) {
@@ -226,16 +300,5 @@ export async function runDeepFilterDenoise(
       wasm.df_free(handle)
     }
   }
-
-  checkAbort()
-  onProgress?.(93, outputFormat === 'wav' ? '封装无损 WAV…' : `编码输出 ${outputFormat.toUpperCase()}…`)
-  const wavBlob = encodeFloat32ToWavBlob(outChannels, 48000)
-  const finalBlob = await convertWavBlobIfNeeded(wavBlob, outputFormat, outputBitrate)
-  onProgress?.(100, 'AI 深度降噪完成')
-
-  return {
-    blob: finalBlob,
-    sampleRate: 48000,
-    durationSec: totalSamples / 48000,
-  }
+  return outChannels
 }

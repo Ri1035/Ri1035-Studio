@@ -70,14 +70,17 @@ describe('版本规范、零水印、架构隔离与内核完整性守卫', () =
     expect(hits).toEqual([])
   })
 
-  it('已彻底移除 @imgly/background-removal 重复依赖并保有同源 ORT 多核与 FFmpeg 资产', () => {
+  it('已彻底移除 @imgly 与重复 onnxruntime-web 依赖，统一共享 R2 ORT 1.22 并保有同源 FFmpeg 资产', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
     expect(pkg.dependencies?.['@imgly/background-removal']).toBeUndefined()
-    expect(fs.existsSync(path.join(root, 'public/ort/ort-wasm-simd-threaded.mjs'))).toBe(true)
-    expect(fs.existsSync(path.join(root, 'public/ort/ort-wasm-simd-threaded.wasm'))).toBe(true)
+    expect(pkg.dependencies?.['onnxruntime-web']).toBeUndefined()
+    expect(fs.existsSync(path.join(root, 'public/ort'))).toBe(false)
     expect(fs.existsSync(path.join(root, 'public/ffmpeg-core/ffmpeg-core.js'))).toBe(true)
     expect(fs.existsSync(path.join(root, 'public/ffmpeg-core-mt/ffmpeg-core.js'))).toBe(true)
     expect(fs.existsSync(path.join(root, 'public/ffmpeg-core-mt/ffmpeg-core.worker.js'))).toBe(true)
+    const lamaSrc = fs.readFileSync(path.join(root, 'src/engines/eraser/core/lama.ts'), 'utf8')
+    expect(lamaSrc).toContain('AI_ORT_WASM_URL')
+    expect(lamaSrc).not.toContain('onnxruntime-web/wasm')
   })
 
   it('KOKA-SVG 核心纯算力引擎与全部 vendor WASM 完整存在', () => {
