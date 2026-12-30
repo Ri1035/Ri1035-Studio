@@ -622,10 +622,10 @@
   color: var(--sk-text-2);
 }
 
-/* ── 六大工坊等高对称矩阵（严格 3 × 2 零缺口） ── */
+/* ── 四大工坊等高对称矩阵（严格 2 × 2 零缺口） ── */
 .ws-bento-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
   align-items: stretch;
 }

@@ -1,6 +1,15 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
-import { AlertTriangle, Archive, Download, Loader2, Play, UploadCloud } from 'lucide-react'
+import {
+  AlertTriangle,
+  Archive,
+  Download,
+  Loader2,
+  Play,
+  RefreshCcw,
+  Send,
+  UploadCloud,
+} from 'lucide-react'
 import type { ModeId } from '../../engines/photo/core/types'
 import { saveBlob } from '../../engines/photo/utils/download'
 import { filterFilesForMode } from '../../engines/photo/utils/fileFilter'
@@ -8,7 +17,7 @@ import { zipBlobs } from '../../engines/photo/utils/zip'
 import { useStudioTransfer } from '../../shared/transferStore'
 import { useGlobalFileDrop } from '../../shared/useGlobalFileDrop'
 import { ModeTabs } from './components/ModeTabs'
-import { MODE_META } from './components/modeMeta'
+import { MODE_META, type PhotoViewMode } from './components/modeMeta'
 import { WorkbenchStage } from './components/WorkbenchStage'
 import { Base64Panel } from './components/panels/Base64Panel'
 import { ClipPanel } from './components/panels/ClipPanel'
@@ -23,10 +32,10 @@ import { SplitPanel } from './components/panels/SplitPanel'
 import { TargetSizePanel } from './components/panels/TargetSizePanel'
 import { WatermarkPanel } from './components/panels/WatermarkPanel'
 import { buildSpec, loadUiSettings, saveUiSettings, type UiSettings } from './components/ui-settings'
-import { useTaskStore } from './store/useTaskStore'
+import { useTaskStore, type TaskItem } from './store/useTaskStore'
 import './photo.css'
 
-const VALID_MODES: ReadonlySet<ModeId> = new Set([
+const VALID_MODES: ReadonlySet<PhotoViewMode> = new Set([
   'compress',
   'target-size',
   'convert',
@@ -39,10 +48,13 @@ const VALID_MODES: ReadonlySet<ModeId> = new Set([
   'filter',
   'base64',
   'remove-bg',
+  'eraser',
+  'collage',
 ])
 
-const DEFAULT_MODE: ModeId = 'resize'
-const STANDALONE_MODES = new Set<ModeId>(['base64', 'split'])
+const DEFAULT_MODE: PhotoViewMode = 'resize'
+const EMBEDDED_MODES = new Set<PhotoViewMode>(['eraser', 'collage'])
+const SELF_CONTAINED_THREE_COL_MODES = new Set<PhotoViewMode>(['split', 'base64'])
 
 function makePasteName(file: File, index: number): File {
   if (file.name && file.name !== 'image.png' && file.name !== 'blob') return file
@@ -55,11 +67,25 @@ function makePasteName(file: File, index: number): File {
   return new File([file], `粘贴图片-${stamp}${suffix}.${ext}`, { type: file.type || 'image/png' })
 }
 
-export default function PhotoWorkspace() {
+function taskToBestFile(t: TaskItem): File {
+  if (t.result) {
+    return new File([t.result.blob], t.result.outName, { type: t.result.blob.type || 'image/png' })
+  }
+  return t.file
+}
+
+export interface PhotoWorkspaceProps {
+  /** 由顶层 App 组合根注入的自治子工坊（框选消除 / 拼图工坊），保障跨工坊零直连隔离 */
+  renderEmbeddedMode?: (mode: 'eraser' | 'collage') => ReactNode
+}
+
+export default function PhotoWorkspace({ renderEmbeddedMode }: PhotoWorkspaceProps) {
   const [searchParams, setSearchParams] = useSearchParams()
-  const paramMode = searchParams.get('mode') as ModeId | null
-  const mode: ModeId = paramMode && VALID_MODES.has(paramMode) ? paramMode : DEFAULT_MODE
-  const isStandalone = STANDALONE_MODES.has(mode)
+  const paramMode = searchParams.get('mode') as PhotoViewMode | null
+  const mode: PhotoViewMode = paramMode && VALID_MODES.has(paramMode) ? paramMode : DEFAULT_MODE
+  const isEmbedded = EMBEDDED_MODES.has(mode)
+  const isSelfThreeCol = SELF_CONTAINED_THREE_COL_MODES.has(mode)
+  const batchMode: ModeId = !isEmbedded && !isSelfThreeCol ? (mode as ModeId) : 'resize'
   const meta = MODE_META[mode]
 
   const [settings, setSettings] = useState<UiSettings>(loadUiSettings)
@@ -75,10 +101,13 @@ export default function PhotoWorkspace() {
     selectTask,
     removeTask,
     clearAll,
+    promoteResultsToInput,
     startAll,
     startPending,
   } = useTaskStore()
   const consumeTransfer = useStudioTransfer((s) => s.consume)
+  const sendFile = useStudioTransfer((s) => s.sendFile)
+  const sendFiles = useStudioTransfer((s) => s.sendFiles)
 
   const selectedTask = tasks.find((t) => t.id === selectedId) ?? tasks[0] ?? null
   const firstPreviewTask = selectedTask?.previewUrl
@@ -90,23 +119,25 @@ export default function PhotoWorkspace() {
       ? selectedTask.origWidth / selectedTask.origHeight
       : null
 
-  const currentSpec = buildSpec(mode, settings)
+  const currentSpec = buildSpec(batchMode, settings)
   const currentSpecKey = JSON.stringify(currentSpec)
   const doneTasks = tasks.filter((t) => t.status === 'done' && t.result)
   const specDirty = doneTasks.length > 0 && lastRunSpecKey !== '' && lastRunSpecKey !== currentSpecKey
+
+  const isBatchPipeline = !isEmbedded && !isSelfThreeCol
 
   const handleFiles = useCallback(
     (files: File[]) => {
       const added = addFiles(files)
       if (added < files.length) setNotice('一次最多处理 100 张，超出部分已忽略')
       else if (added > 0) setNotice('')
-      if (added > 0 && settings.autoProcess && !isStandalone) {
-        const spec = buildSpec(mode, settings)
+      if (added > 0 && settings.autoProcess && isBatchPipeline) {
+        const spec = buildSpec(batchMode, settings)
         setLastRunSpecKey(JSON.stringify(spec))
         void startPending(spec)
       }
     },
-    [addFiles, isStandalone, mode, setLastRunSpecKey, setNotice, settings, startPending],
+    [addFiles, batchMode, isBatchPipeline, setLastRunSpecKey, setNotice, settings, startPending],
   )
 
   useEffect(() => {
@@ -116,20 +147,20 @@ export default function PhotoWorkspace() {
 
   const handleDropFiles = useCallback(
     (files: FileList) => {
-      const { accepted, rejectedMessage } = filterFilesForMode(mode, files)
+      const { accepted, rejectedMessage } = filterFilesForMode(batchMode, files)
       if (rejectedMessage) setNotice(rejectedMessage)
       if (accepted.length > 0) handleFiles(accepted)
     },
-    [handleFiles, mode, setNotice],
+    [batchMode, handleFiles, setNotice],
   )
 
   const { dragging: globalDragging, dismiss: dismissDrop } = useGlobalFileDrop({
-    enabled: !isStandalone,
+    enabled: isBatchPipeline,
     onDropFiles: handleDropFiles,
   })
 
   useEffect(() => {
-    if (isStandalone) return
+    if (!isBatchPipeline) return
     const onPaste = (e: ClipboardEvent) => {
       const files = Array.from(e.clipboardData?.files ?? []).filter((f) =>
         f.type.startsWith('image/'),
@@ -137,19 +168,22 @@ export default function PhotoWorkspace() {
       if (files.length === 0) return
       e.preventDefault()
       const named = files.map((f, idx) => makePasteName(f, idx))
-      const { accepted, rejectedMessage } = filterFilesForMode(mode, named)
+      const { accepted, rejectedMessage } = filterFilesForMode(batchMode, named)
       if (rejectedMessage) setNotice(rejectedMessage)
       if (accepted.length > 0) handleFiles(accepted)
     }
 
     window.addEventListener('paste', onPaste)
     return () => window.removeEventListener('paste', onPaste)
-  }, [handleFiles, isStandalone, mode])
+  }, [batchMode, handleFiles, isBatchPipeline])
 
-  const handleModeChange = (next: ModeId) => {
-    setNotice('')
-    setSearchParams(next === DEFAULT_MODE ? {} : { mode: next }, { replace: true })
-  }
+  const handleModeChange = useCallback(
+    (next: PhotoViewMode) => {
+      setNotice('')
+      setSearchParams(next === DEFAULT_MODE ? {} : { mode: next }, { replace: true })
+    },
+    [setNotice, setSearchParams],
+  )
 
   const patch = (p: Partial<UiSettings>) =>
     setSettings((s) => {
@@ -162,6 +196,14 @@ export default function PhotoWorkspace() {
     setNotice('')
     setLastRunSpecKey(currentSpecKey)
     void startAll(currentSpec)
+  }
+
+  const handlePromoteResults = () => {
+    const count = promoteResultsToInput()
+    if (count > 0) {
+      setLastRunSpecKey('')
+      setNotice(`已将 ${count} 张处理结果载入输入队列，可直接切换任意工具继续编辑`)
+    }
   }
 
   const handleExport = async () => {
@@ -183,6 +225,22 @@ export default function PhotoWorkspace() {
     }
   }
 
+  const sendQueueToEmbedded = () => {
+    if (tasks.length === 0) return
+    if (mode === 'eraser') {
+      const target = selectedTask ?? tasks[0]
+      sendFile('eraser', taskToBestFile(target), '图片工坊队列')
+      return
+    }
+    if (mode === 'collage') {
+      sendFiles(
+        'collage',
+        tasks.slice(0, 16).map(taskToBestFile),
+        '图片工坊队列',
+      )
+    }
+  }
+
   const primaryLabel = running
     ? `处理中 (${doneTasks.length}/${tasks.length})…`
     : tasks.length === 0
@@ -193,26 +251,47 @@ export default function PhotoWorkspace() {
 
   return (
     <div className="ws-photo photo-scope">
-      <div className={`photo-workbench${isStandalone ? ' is-standalone' : ''}`}>
+      <div className={`photo-workbench${isEmbedded ? ' is-embedded' : ''}`}>
         <ModeTabs mode={mode} onChange={handleModeChange} />
 
-        {isStandalone ? (
-          <main className="photo-standalone-main">
-            <div className="standalone-header">
-              <h1 className="standalone-title">{meta.label}</h1>
-              <p className="standalone-desc">{meta.desc}</p>
+        {isEmbedded ? (
+          <div className="photo-embedded-host">
+            {tasks.length > 0 && (
+              <div className="photo-queue-bridge">
+                <span>
+                  图片工坊队列中已有 <strong>{tasks.length}</strong> 张素材
+                </span>
+                <button type="button" className="photo-queue-bridge-btn" onClick={sendQueueToEmbedded}>
+                  <Send size={12} />
+                  {mode === 'eraser'
+                    ? `一键导入当前选中图（${(selectedTask ?? tasks[0]).name}）`
+                    : `一键导入${tasks.length > 16 ? '前 16 张' : `全部 ${tasks.length} 张`}到拼图`}
+                </button>
+              </div>
+            )}
+            <div className="photo-embedded-stage">
+              {renderEmbeddedMode?.(mode as 'eraser' | 'collage')}
             </div>
-            <div className="standalone-body">
-              {mode === 'base64' && <Base64Panel />}
-              {mode === 'split' && (
-                <SplitPanel fallbackSrc={firstPreviewUrl} fallbackName={firstPreviewTask?.name} />
-              )}
-            </div>
-          </main>
+          </div>
+        ) : mode === 'split' ? (
+          <SplitPanel
+            fallbackSrc={firstPreviewUrl}
+            fallbackName={firstPreviewTask?.name}
+            fallbackWidth={firstPreviewTask?.origWidth}
+            fallbackHeight={firstPreviewTask?.origHeight}
+            onOpenCollage={() => handleModeChange('collage')}
+          />
+        ) : mode === 'base64' ? (
+          <Base64Panel
+            fallbackFile={selectedTask ? taskToBestFile(selectedTask) : null}
+            onAddToQueue={(file) => {
+              addFiles([file])
+            }}
+          />
         ) : (
           <>
             <WorkbenchStage
-              mode={mode}
+              mode={batchMode}
               settings={settings}
               spec={currentSpec}
               specDirty={specDirty}
@@ -238,18 +317,26 @@ export default function PhotoWorkspace() {
               </div>
 
               <div className="inspector-body">
-                {mode === 'compress' && <CompressPanel settings={settings} onChange={patch} />}
-                {mode === 'target-size' && <TargetSizePanel settings={settings} onChange={patch} />}
-                {mode === 'convert' && <ConvertPanel settings={settings} onChange={patch} />}
-                {mode === 'resize' && <ResizePanel settings={settings} onChange={patch} />}
-                {mode === 'dpi' && <DpiPanel settings={settings} onChange={patch} />}
-                {mode === 'gif' && <GifPanel settings={settings} onChange={patch} />}
-                {mode === 'clip' && (
+                {batchMode === 'compress' && <CompressPanel settings={settings} onChange={patch} />}
+                {batchMode === 'target-size' && <TargetSizePanel settings={settings} onChange={patch} />}
+                {batchMode === 'convert' && <ConvertPanel settings={settings} onChange={patch} />}
+                {batchMode === 'resize' && <ResizePanel settings={settings} onChange={patch} />}
+                {batchMode === 'dpi' && (
+                  <DpiPanel
+                    settings={settings}
+                    onChange={patch}
+                    origWidth={selectedTask?.origWidth}
+                    origHeight={selectedTask?.origHeight}
+                    origDpi={selectedTask?.origDpi}
+                  />
+                )}
+                {batchMode === 'gif' && <GifPanel settings={settings} onChange={patch} />}
+                {batchMode === 'clip' && (
                   <ClipPanel settings={settings} onChange={patch} imgAspect={selectedAspect} />
                 )}
-                {mode === 'watermark' && <WatermarkPanel settings={settings} onChange={patch} />}
-                {mode === 'filter' && <FilterPanel settings={settings} onChange={patch} />}
-                {mode === 'remove-bg' && <RemoveBgPanel settings={settings} onChange={patch} />}
+                {batchMode === 'watermark' && <WatermarkPanel settings={settings} onChange={patch} />}
+                {batchMode === 'filter' && <FilterPanel settings={settings} onChange={patch} />}
+                {batchMode === 'remove-bg' && <RemoveBgPanel settings={settings} onChange={patch} />}
               </div>
 
               <div className="inspector-footer">
@@ -280,19 +367,30 @@ export default function PhotoWorkspace() {
                 </button>
 
                 {doneTasks.length > 0 && (
-                  <button
-                    type="button"
-                    className="glossy-btn secondary full-width"
-                    disabled={zipPercent !== null}
-                    onClick={() => void handleExport()}
-                  >
-                    {doneTasks.length === 1 ? <Download size={15} /> : <Archive size={15} />}
-                    {zipPercent !== null
-                      ? `正在打包 ZIP (${zipPercent}%)…`
-                      : doneTasks.length === 1
-                        ? '下载图片'
-                        : `打包下载 ZIP（${doneTasks.length} 张）`}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="glossy-btn secondary full-width"
+                      disabled={zipPercent !== null}
+                      onClick={() => void handleExport()}
+                    >
+                      {doneTasks.length === 1 ? <Download size={15} /> : <Archive size={15} />}
+                      {zipPercent !== null
+                        ? `正在打包 ZIP (${zipPercent}%)…`
+                        : doneTasks.length === 1
+                          ? '下载图片'
+                          : `打包下载 ZIP（${doneTasks.length} 张）`}
+                    </button>
+                    <button
+                      type="button"
+                      className="glossy-btn subtle full-width"
+                      disabled={running}
+                      title="把当前处理产物无损替换回输入队列，继续做压缩、缩放、改 DPI 或拼图"
+                      onClick={handlePromoteResults}
+                    >
+                      <RefreshCcw size={14} /> 用结果继续处理（接力编辑）
+                    </button>
+                  </>
                 )}
               </div>
             </aside>
@@ -300,7 +398,7 @@ export default function PhotoWorkspace() {
         )}
       </div>
 
-      {globalDragging && !isStandalone && (
+      {globalDragging && isBatchPipeline && (
         <div className="photo-drop-overlay" onClick={dismissDrop} aria-hidden="true">
           <div className="photo-drop-overlay-card">
             <UploadCloud size={34} />

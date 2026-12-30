@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react'
+import { Suspense, lazy, useCallback } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { StudioShell } from './design-system/StudioShell'
 import { WorkspaceBoundary } from './design-system/WorkspaceBoundary'
@@ -28,6 +28,26 @@ function WorkspaceFallback() {
 }
 
 export default function App() {
+  // 组合根插槽注入：保持 photo / eraser / collage 三个工坊彻底零直连与独立错误边界
+  const renderEmbeddedPhotoMode = useCallback((mode: 'eraser' | 'collage') => {
+    if (mode === 'eraser') {
+      return (
+        <WorkspaceBoundary name="框选消除">
+          <Suspense fallback={<WorkspaceFallback />}>
+            <EraserWorkspace />
+          </Suspense>
+        </WorkspaceBoundary>
+      )
+    }
+    return (
+      <WorkspaceBoundary name="拼图工坊">
+        <Suspense fallback={<WorkspaceFallback />}>
+          <CollageWorkspace />
+        </Suspense>
+      </WorkspaceBoundary>
+    )
+  }, [])
+
   return (
     <BrowserRouter>
       <StudioShell>
@@ -61,26 +81,13 @@ export default function App() {
               path="/photo"
               element={
                 <WorkspaceBoundary name="图片工坊">
-                  <PhotoWorkspace />
+                  <PhotoWorkspace renderEmbeddedMode={renderEmbeddedPhotoMode} />
                 </WorkspaceBoundary>
               }
             />
-            <Route
-              path="/eraser"
-              element={
-                <WorkspaceBoundary name="框选消除">
-                  <EraserWorkspace />
-                </WorkspaceBoundary>
-              }
-            />
-            <Route
-              path="/collage"
-              element={
-                <WorkspaceBoundary name="拼图工坊">
-                  <CollageWorkspace />
-                </WorkspaceBoundary>
-              }
-            />
+            {/* 保留原独立路径向图片工坊融合子模式的兼容跳转 */}
+            <Route path="/eraser" element={<Navigate to="/photo?mode=eraser" replace />} />
+            <Route path="/collage" element={<Navigate to="/photo?mode=collage" replace />} />
             <Route
               path="/video"
               element={

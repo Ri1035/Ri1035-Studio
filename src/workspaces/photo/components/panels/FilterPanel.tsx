@@ -1,6 +1,15 @@
 import { RotateCcw } from 'lucide-react'
 import type { PanelProps } from './common'
 
+const FILTER_PRESETS = [
+  { id: 'orig', label: '原图', b: 100, c: 100, s: 100, blur: 0 },
+  { id: 'bright', label: '通透提亮', b: 110, c: 108, s: 112, blur: 0 },
+  { id: 'sky', label: '晴蓝日系', b: 106, c: 96, s: 118, blur: 0 },
+  { id: 'pink', label: '柔粉胶片', b: 108, c: 92, s: 88, blur: 0 },
+  { id: 'warm', label: '复古暖调', b: 102, c: 114, s: 82, blur: 0 },
+  { id: 'bw', label: '黑白高对比', b: 104, c: 126, s: 0, blur: 0 },
+] as const
+
 function Tune({
   label,
   value,
@@ -39,7 +48,7 @@ function Tune({
   )
 }
 
-/** 图片滤镜：亮度/对比度/饱和度/模糊（左侧画布实时预览） */
+/** 图片滤镜：6 套一键风格预设 + 细粒度滑杆（左侧画布实时预览 + 按住对比原图） */
 export function FilterPanel({ settings, onChange }: PanelProps) {
   const isModified =
     settings.ftBrightness !== 100 ||
@@ -49,6 +58,36 @@ export function FilterPanel({ settings, onChange }: PanelProps) {
 
   return (
     <div className="panel">
+      <div className="field">
+        <span className="field-label">快捷风格预设</span>
+        <div className="preset-row">
+          {FILTER_PRESETS.map((p) => {
+            const active =
+              settings.ftBrightness === p.b &&
+              settings.ftContrast === p.c &&
+              settings.ftSaturation === p.s &&
+              settings.ftBlur === p.blur
+            return (
+              <button
+                key={p.id}
+                type="button"
+                className={`preset-chip${active ? ' active' : ''}`}
+                onClick={() =>
+                  onChange({
+                    ftBrightness: p.b,
+                    ftContrast: p.c,
+                    ftSaturation: p.s,
+                    ftBlur: p.blur,
+                  })
+                }
+              >
+                {p.label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
       <Tune
         label="亮度"
         value={settings.ftBrightness}
@@ -102,7 +141,9 @@ export function FilterPanel({ settings, onChange }: PanelProps) {
         </button>
       )}
       <div className="field">
-        <span className="field-note">拖动滑杆可在左侧画布实时预览效果，100% 为原图。</span>
+        <span className="field-note">
+          拖动滑杆可在左侧画布实时预览效果，长按画布顶部「按住对比原图」可瞬时查看原图。
+        </span>
       </div>
     </div>
   )

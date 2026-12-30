@@ -1790,3 +1790,328 @@
     overflow: visible;
   }
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   v1.4 融合嵌入式舞台、8 控点裁剪、网格切线、DPI 标尺与实时预估
+   ═══════════════════════════════════════════════════════════════ */
+
+.photo-workbench.is-embedded {
+  grid-template-columns: 192px minmax(0, 1fr);
+}
+
+.photo-embedded-host {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--sk-canvas);
+}
+
+.photo-queue-bridge {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 14px;
+  background: var(--sk-pastel-grad);
+  border-bottom: 1px solid var(--sk-border-strong);
+  font-size: 12px;
+  color: var(--sk-text-2);
+}
+
+.photo-queue-bridge strong {
+  color: var(--sk-text);
+}
+
+.photo-queue-bridge-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--sk-accent);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: filter 0.14s ease, transform 0.14s ease;
+}
+
+.photo-queue-bridge-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.photo-embedded-stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* 8 控点自由/锁比例裁剪框与三分构图参考线 */
+.photo-scope .clip-box {
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 0 0 9999px rgba(10, 18, 32, 0.54);
+  padding: 8px;
+}
+
+.photo-scope .clip-thirds {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.photo-scope .clip-third-v1,
+.photo-scope .clip-third-v2 {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.36);
+}
+
+.photo-scope .clip-third-v1 { left: 33.333%; }
+.photo-scope .clip-third-v2 { left: 66.666%; }
+
+.photo-scope .clip-third-h1,
+.photo-scope .clip-third-h2 {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.36);
+}
+
+.photo-scope .clip-third-h1 { top: 33.333%; }
+.photo-scope .clip-third-h2 { top: 66.666%; }
+
+.photo-scope .clip-handle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: #ffffff;
+  border: 2px solid #2192eb;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.35);
+  touch-action: none;
+  z-index: 3;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.photo-scope .clip-handle:hover {
+  transform: scale(1.18);
+  border-color: #ff7b95;
+}
+
+.photo-scope .clip-handle.is-nw { top: -5px; left: -5px; cursor: nwse-resize; }
+.photo-scope .clip-handle.is-ne { top: -5px; right: -5px; cursor: nesw-resize; }
+.photo-scope .clip-handle.is-se { bottom: -5px; right: -5px; cursor: nwse-resize; }
+.photo-scope .clip-handle.is-sw { bottom: -5px; left: -5px; cursor: nesw-resize; }
+.photo-scope .clip-handle.is-n { top: -5px; left: 50%; margin-left: -6px; cursor: ns-resize; }
+.photo-scope .clip-handle.is-s { bottom: -5px; left: 50%; margin-left: -6px; cursor: ns-resize; }
+.photo-scope .clip-handle.is-w { left: -5px; top: 50%; margin-top: -6px; cursor: ew-resize; }
+.photo-scope .clip-handle.is-e { right: -5px; top: 50%; margin-top: -6px; cursor: ew-resize; }
+
+.photo-scope .clip-box-label {
+  position: relative;
+  z-index: 2;
+  background: rgba(15, 23, 42, 0.78);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 网格切图大画布切线叠加 */
+.photo-scope .split-guide-frame {
+  position: relative;
+}
+
+.photo-scope .split-overlay-grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  pointer-events: none;
+  border: 1.5px solid rgba(33, 146, 235, 0.85);
+}
+
+.photo-scope .split-overlay-cell {
+  border-right: 1.5px dashed rgba(33, 146, 235, 0.88);
+  border-bottom: 1.5px dashed rgba(33, 146, 235, 0.88);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 5px;
+}
+
+.photo-scope .split-overlay-cell span {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(20, 32, 51, 0.74);
+  border: 1px solid rgba(177, 224, 246, 0.65);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* DPI 物理尺寸标尺卡 & 实时预估状态徽章 */
+.photo-scope .dpi-ruler-card {
+  padding: 10px 12px;
+  border-radius: var(--ks-radius-md);
+  background: var(--sk-pastel-grad);
+  border: 1px solid var(--sk-border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.photo-scope .dpi-ruler-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--sk-text-2);
+}
+
+.photo-scope .dpi-ruler-row strong {
+  color: var(--sk-text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.photo-scope .dpi-ruler-hint {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--sk-pink-text);
+  padding-top: 4px;
+  border-top: 1px solid var(--sk-divider);
+}
+
+.photo-scope .hero-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--ks-radius-pill);
+  background: var(--sk-pastel-grad);
+  border: 1px solid var(--sk-pink-ring);
+  color: var(--sk-pink-text);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.photo-scope .hero-zoom-btn.is-holding {
+  background: var(--ks-accent);
+  color: #ffffff;
+  border-color: var(--ks-accent);
+}
+
+.photo-scope .hero-running-pill.is-subtle {
+  background: var(--sk-glass);
+  color: var(--sk-text);
+  border: 1px solid var(--sk-border-strong);
+}
+
+.photo-scope .hero-bg-swatch-chip {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.78);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.photo-scope .hero-bg-swatch-chip i {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+}
+
+.photo-scope .swatch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.photo-scope .swatch-chip i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  flex: none;
+}
+
+.photo-scope .glossy-btn.subtle {
+  background: var(--sk-surface-2);
+  color: var(--sk-text);
+  border: 1px solid var(--sk-border-strong);
+  box-shadow: none;
+}
+
+.photo-scope .glossy-btn.subtle:hover:not(:disabled) {
+  background: var(--sk-pastel-grad);
+  border-color: var(--sk-accent);
+  color: var(--sk-accent);
+}
+
+.photo-scope .b64-prefix-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--sk-text-2);
+  cursor: pointer;
+}
+
+.photo-scope .b64-textarea {
+  min-height: 118px;
+  color: var(--sk-text);
+}
+
+@media (max-width: 1024px) {
+  .photo-workbench.is-embedded {
+    display: flex;
+    flex-direction: column;
+  }
+  .photo-embedded-host {
+    min-height: 620px;
+  }
+}
+
+/* 紧凑桌面一屏全览 6 组 14 项工具导航（无需滚动） */
+.photo-sidebar {
+  padding: 10px 10px 12px;
+}
+
+.photo-sidebar-nav {
+  gap: 9px;
+}
+
+.photo-scope .mode-tab {
+  height: 31px;
+  font-size: 12.5px;
+}

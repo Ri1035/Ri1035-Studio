@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { isJpeg, readJpegDpi } from '../../../engines/photo/core/dpi-jpeg'
+import { isPng, readPngDpi } from '../../../engines/photo/core/dpi-png'
 import { runTask } from '../../../engines/photo/workers/workerPool'
 import { FORMAT_EXT, type ProcessMeta, type TaskSpec } from '../../../engines/photo/core/types'
 import { outputName } from '../../../engines/photo/utils/format'
@@ -15,6 +17,8 @@ export interface TaskItem {
   /** 导入后异步探测出的原图真实像素宽高，用于处理前预估输出尺寸 */
   origWidth?: number
   origHeight?: number
+  /** 导入后异步探测出的原图 DPI（JPG/PNG 头文件读取，未标注时为 null） */
+  origDpi?: number | null
   status: TaskStatus
   progressLabel?: string
   result?: {
@@ -52,6 +56,19 @@ function probeDimensions(url: string): Promise<{ width: number; height: number }
   })
 }
 
+async function probeDpi(file: File): Promise<number | null> {
+  try {
+    // 仅截取前 256 KB 头文件即可解析 JPG APP0/APP1/APP13 与 PNG pHYs/eXIf/iTXt，极速零负担
+    const slice = file.slice(0, Math.min(file.size, 262144))
+    const bytes = new Uint8Array(await slice.arrayBuffer())
+    if (isPng(bytes)) return readPngDpi(bytes)
+    if (isJpeg(bytes)) return readJpegDpi(bytes)
+    return null
+  } catch {
+    return null
+  }
+}
+
 interface TaskState {
   tasks: TaskItem[]
   selectedId: string | null
@@ -60,6 +77,8 @@ interface TaskState {
   selectTask: (id: string | null) => void
   removeTask: (id: string) => void
   clearAll: () => void
+  /** 链式接力：把已完成任务的产出无损替换回输入队列，继续下一道工序 */
+  promoteResultsToInput: () => number
   startAll: (spec: TaskSpec) => Promise<void>
   startPending: (spec: TaskSpec) => Promise<void>
 }
@@ -94,6 +113,7 @@ async function runBatch(
           ...(meta.originalWidth > 0 && meta.originalHeight > 0
             ? { origWidth: meta.originalWidth, origHeight: meta.originalHeight }
             : {}),
+          ...(meta.originalDpi !== undefined ? { origDpi: meta.originalDpi } : {}),
           result: {
             blob,
             url: URL.createObjectURL(blob),
@@ -112,6 +132,33 @@ async function runBatch(
     }),
   )
   set(() => ({ running: false }))
+}
+
+function hydrateItemMetadata(
+  items: TaskItem[],
+  set: (fn: (s: TaskState) => Partial<TaskState>) => void,
+  get: () => TaskState,
+) {
+  for (const item of items) {
+    if (item.previewUrl) {
+      void probeDimensions(item.previewUrl).then((dim) => {
+        if (!dim || !get().tasks.some((t) => t.id === item.id)) return
+        set((s) => ({
+          tasks: s.tasks.map((t) =>
+            t.id === item.id && !t.origWidth
+              ? { ...t, origWidth: dim.width, origHeight: dim.height }
+              : t,
+          ),
+        }))
+      })
+    }
+    void probeDpi(item.file).then((dpi) => {
+      if (!get().tasks.some((t) => t.id === item.id)) return
+      set((s) => ({
+        tasks: s.tasks.map((t) => (t.id === item.id && t.origDpi === undefined ? { ...t, origDpi: dpi } : t)),
+      }))
+    })
+  }
 }
 
 export const useTaskStore = create<TaskState>((set, get) => ({
@@ -134,25 +181,7 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     }))
     const nextSelected = selectedId && tasks.some((t) => t.id === selectedId) ? selectedId : items[0].id
     set({ tasks: [...tasks, ...items], selectedId: nextSelected })
-
-    // 异步探测原图真实像素尺寸，不阻塞导入
-    for (const item of items) {
-      if (!item.previewUrl) continue
-      void probeDimensions(item.previewUrl).then((dim) => {
-        if (!dim) return
-        set((s) => {
-          if (!s.tasks.some((t) => t.id === item.id)) return s
-          return {
-            tasks: s.tasks.map((t) =>
-              t.id === item.id && !t.origWidth
-                ? { ...t, origWidth: dim.width, origHeight: dim.height }
-                : t,
-            ),
-          }
-        })
-      })
-    }
-
+    hydrateItemMetadata(items, set, get)
     return accepted.length
   },
 
@@ -179,6 +208,34 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       if (t.result) URL.revokeObjectURL(t.result.url)
     }
     set({ tasks: [], selectedId: null })
+  },
+
+  promoteResultsToInput: () => {
+    const { tasks, selectedId } = get()
+    let promoted = 0
+    const nextTasks: TaskItem[] = tasks.map((t) => {
+      if (t.status !== 'done' || !t.result) return t
+      promoted++
+      const res = t.result
+      const nextFile = new File([res.blob], res.outName, { type: res.blob.type || 'image/png' })
+      if (t.previewUrl) URL.revokeObjectURL(t.previewUrl)
+      URL.revokeObjectURL(res.url)
+      return {
+        id: t.id,
+        file: nextFile,
+        name: res.outName,
+        size: nextFile.size,
+        previewUrl: makePreview(nextFile),
+        origWidth: res.meta.width > 0 ? res.meta.width : t.origWidth,
+        origHeight: res.meta.height > 0 ? res.meta.height : t.origHeight,
+        origDpi: res.meta.dpi ?? t.origDpi,
+        status: 'pending',
+      }
+    })
+    if (promoted === 0) return 0
+    set({ tasks: nextTasks, selectedId })
+    hydrateItemMetadata(nextTasks, set, get)
+    return promoted
   },
 
   startAll: async (spec) => {

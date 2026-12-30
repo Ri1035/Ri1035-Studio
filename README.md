@@ -8,7 +8,7 @@
 
 **纯浏览器本地运行的矢量、图标、图像与多媒体统一创作工作台**
 
-[![Version](https://img.shields.io/badge/Version-v1.3-2192EB?style=for-the-badge)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v1.4-2192EB?style=for-the-badge)](./CHANGELOG.md)
 [![Live](https://img.shields.io/badge/Online_Demo-Cloudflare_Pages-2192EB?style=for-the-badge)](https://ri1035-studio.pages.dev)
 [![Privacy](https://img.shields.io/badge/100%25_%E6%9C%AC%E5%9C%B0%E9%9B%B6%E4%B8%8A%E4%BC%A0-FF7B95?style=for-the-badge)](#架构与零拷贝流转)
 [![Stack](https://img.shields.io/badge/React_19_+_Vite_8_+_WASM-B1E0F6?style=for-the-badge&labelColor=142033&color=2192EB)](#技术栈)
@@ -46,11 +46,9 @@
 | 工坊 | 路由 | 状态 | 核心能力亮点 |
 | :--- | :--- | :---: | :--- |
 | **矢量与图标**（开屏主页） | `/` | **已就绪** | 亚像素共享边界精绘矢量化（渐变/色板直改/800% 线框锚点）、VTracer / Potrace / ImageTracer、`resvg` 高精度栅格化、纯色连通保护 & IS-Net 复杂去背景、SVGO v4 无损压缩、1:1 全平台图标套件（`SVG / PNG / ICO / ICNS / 13 文件 ZIP / 批量队列`） |
-| **图片工坊** | `/photo` | **已就绪** | 12 项批处理：锁定比例缩放、多段无损 DPI 写入（pHYs / JFIF / EXIF / APP13 / XMP）、画布拖拽裁剪、九宫格切图、WASM 压缩 & 二分指定体积、GIF 压缩、JPG/PNG/WebP/AVIF/HEIC 互转、Base64、实时水印与滤镜、共享 R2 IS-Net 批量抠图换底 |
-| **框选消除** | `/eraser` | **已就绪** | 矩形框选去水印/文字/杂物，**框外像素逐字节无损导出 PNG**；默认毫秒级 PatchMatch 零下载，按需切换同源 `/ort/` **多核 WASM SIMD LaMa** 精细模型，支持浮动透明贴纸 |
-| **拼图工坊** | `/collage` | **已就绪** | 1~16 张图片 **207 套网格布局**、原图比例不裁切拼图、长拼图交叉渐变无缝拼接与分屏切片导出、自由变形文字/水印与跨工坊共享 IndexedDB 贴纸素材库 |
-| **个人主页与总览** | `/home` | **已就绪** | 绝不开屏打扰，仅在点击顶栏右侧「主页」按钮时单窗口按需切换，展示工坊能力矩阵、架构亮点与创作者主页 |
-| **音视频工坊** | `/video` | **已就绪** | 52 项本地剪辑转码工具（多线程 `FFmpeg.wasm` 自建 R2 加速 + 原生 `WebCodecs`），支持秒搜/收藏/历史/取消，抽帧与 GIF 一键零拷贝直发视觉工坊 |
+| **全能图片工坊** | `/photo` | **已就绪** | 14 项一体化图像工具：8 控点自由/锁比例裁剪、实时切线网格切图、DPI 物理印刷尺寸标尺、Squoosh 级单图防抖实时压缩分屏对比、Base64 大画布双向编解码、一键滤镜预设与长按对比、IS-Net 批量抠图换底、链式「用结果继续处理」，并无缝融合 **框选消除（PatchMatch + 多核 LaMa）** 与 **拼图工坊（207 套布局 + 长拼图切片）** |
+| **个人主页与总览** | `/home` | **已就绪** | 绝不开屏打扰，仅在点击顶栏右侧「主页」按钮时单窗口按需切换，展示 2×2 四大工坊对称矩阵、微动效画框与外挂模型清单 |
+| **音视频工坊** | `/video` | **已就绪** | 52 项本地剪辑转码工具（多线程 `FFmpeg.wasm` 自建 R2 加速 + 原生 `WebCodecs`），支持秒搜/收藏/历史/取消，抽帧与 GIF 一键零拷贝直发图片/矢量工坊 |
 | **开发工具** | `/tools` | **已就绪** | 20 款高频编码/格式化/配色/代码转图/二维码/Markdown/Mermaid/KaTeX 全路由按需懒加载，适配亮/暗双模式 |
 
 ---

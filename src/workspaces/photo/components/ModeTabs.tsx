@@ -1,11 +1,8 @@
-import { Link } from 'react-router'
-import { ArrowUpRight, PenTool } from 'lucide-react'
-import type { ModeId } from '../../../engines/photo/core/types'
-import { MODE_GROUPS } from './modeMeta'
+import { MODE_GROUPS, type PhotoViewMode } from './modeMeta'
 
 interface Props {
-  mode: ModeId
-  onChange: (mode: ModeId) => void
+  mode: PhotoViewMode
+  onChange: (mode: PhotoViewMode) => void
 }
 
 export function ModeTabs({ mode, onChange }: Props) {
@@ -32,17 +29,6 @@ export function ModeTabs({ mode, onChange }: Props) {
                   </button>
                 )
               })}
-              {group.label === '格式' && (
-                <Link
-                  to="/?tab=opt"
-                  className="mode-tab mode-tab-link"
-                  title="前往开屏主页「矢量与图标」执行完整 SVGO 深度压缩与几何合并"
-                >
-                  <PenTool size={15} className="mode-tab-icon" />
-                  <span>SVG 压缩优化</span>
-                  <ArrowUpRight size={12} className="mode-tab-ext" />
-                </Link>
-              )}
             </div>
           </div>
         ))}

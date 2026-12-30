@@ -2,10 +2,8 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import {
   Compass,
-  Eraser,
   Film,
   Image as ImageIcon,
-  LayoutGrid,
   Monitor,
   Moon,
   PenTool,
@@ -17,7 +15,7 @@ import { useThemeStore } from '../shared/themeStore'
 import { APP_NAME, APP_VERSION } from '../version'
 import { AiModelCenterModal } from './AiModelCenterModal'
 
-type StudioId = 'vector' | 'photo' | 'eraser' | 'collage' | 'video' | 'tools' | 'home'
+type StudioId = 'vector' | 'photo' | 'video' | 'tools' | 'home'
 
 interface NavItem {
   id: Exclude<StudioId, 'home'>
@@ -30,17 +28,15 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { id: 'vector', to: '/', label: '矢量与图标', icon: PenTool },
   { id: 'photo', to: '/photo', label: '图片工坊', icon: ImageIcon },
-  { id: 'eraser', to: '/eraser', label: '框选消除', icon: Eraser },
-  { id: 'collage', to: '/collage', label: '拼图工坊', icon: LayoutGrid },
   { id: 'video', to: '/video', label: '音视频', icon: Film },
   { id: 'tools', to: '/tools', label: '开发工具', icon: Wrench },
 ]
 
 function resolveStudioId(pathname: string): StudioId {
   if (pathname.startsWith('/home')) return 'home'
-  if (pathname.startsWith('/photo')) return 'photo'
-  if (pathname.startsWith('/eraser')) return 'eraser'
-  if (pathname.startsWith('/collage')) return 'collage'
+  if (pathname.startsWith('/photo') || pathname.startsWith('/eraser') || pathname.startsWith('/collage')) {
+    return 'photo'
+  }
   if (pathname.startsWith('/video')) return 'video'
   if (pathname.startsWith('/tools')) return 'tools'
   return 'vector'

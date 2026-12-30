@@ -62,6 +62,7 @@ type DragState =
   | { mode: 'rotate'; idx: number; a0: number; rot0: number }
 
 export default function EraserWorkspace() {
+  const pendingEraser = useStudioTransfer((s) => s.pending.eraser)
   const consumeTransfer = useStudioTransfer((s) => s.consume)
 
   const stageRef = useRef<HTMLDivElement>(null)
@@ -472,6 +473,16 @@ export default function EraserWorkspace() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // 响应同窗口内图片工坊队列一键带入（已挂载状态下立即载入）
+  useEffect(() => {
+    if (!pendingEraser) return
+    const handoff = consumeTransfer('eraser')
+    if (handoff?.files[0]) {
+      const targetFile = handoff.files[0]
+      void Promise.resolve().then(() => loadFile(targetFile))
+    }
+  }, [pendingEraser, consumeTransfer, loadFile])
 
   const repaintFromData = (data: Uint8ClampedArray) => {
     const s = stateRef.current

@@ -71,11 +71,13 @@ export default function CollageWorkspace() {
   }, [])
 
   const { addFiles: addCollageFiles, notice: storeNotice, setNotice: setStoreNotice } = store
+  const pendingCollage = useStudioTransfer((s) => s.pending.collage)
   const consumeTransfer = useStudioTransfer((s) => s.consume)
   useEffect(() => {
+    if (!pendingCollage) return
     const incoming = consumeTransfer('collage')
     if (incoming?.files.length) void addCollageFiles(incoming.files)
-  }, [consumeTransfer, addCollageFiles])
+  }, [pendingCollage, consumeTransfer, addCollageFiles])
 
   useEffect(() => {
     if (!storeNotice) return

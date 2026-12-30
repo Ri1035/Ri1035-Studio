@@ -66,7 +66,7 @@ export const HANDOFF_TARGETS: readonly HandoffTargetMeta[] = [
   },
   {
     target: 'eraser',
-    route: '/eraser',
+    route: '/photo?mode=eraser',
     label: '框选消除',
     shortLabel: '框选消除',
     accepts: 'raster',
@@ -74,7 +74,7 @@ export const HANDOFF_TARGETS: readonly HandoffTargetMeta[] = [
   },
   {
     target: 'collage',
-    route: '/collage',
+    route: '/photo?mode=collage',
     label: '拼图工坊',
     shortLabel: '发拼图',
     accepts: 'raster',

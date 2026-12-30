@@ -3,11 +3,9 @@ import { Link } from 'react-router'
 import {
   ArrowRight,
   Cpu,
-  Eraser,
   Film,
   Image as ImageIcon,
   Layers,
-  LayoutGrid,
   PenTool,
   ShieldCheck,
   Sparkles,
@@ -40,45 +38,16 @@ const WORKSPACES = [
     id: 'photo',
     to: '/photo',
     icon: ImageIcon,
-    badge: '12 项批处理',
+    badge: '14 项全能图像',
     tone: 'blue' as const,
-    title: '图片工坊',
+    title: '全能图片工坊',
     summary:
-      '锁定比例缩放、多段无损 DPI、拖拽裁剪、九宫格切图、WASM 压缩/指定大小、格式互转、水印滤镜与 IS-Net 批量抠图。',
+      '一站式融合 8 控点裁剪、网格切线、无损 DPI 印刷标尺、实时压缩对比、框选消除（多核 LaMa）、207 套拼图长拼图与 IS-Net 批量抠图。',
     chips: [
-      { label: '无损 DPI', to: '/photo?mode=dpi' },
-      { label: '指定大小', to: '/photo?mode=target-size' },
-      { label: '批量抠图', to: '/photo?mode=remove-bg' },
-    ],
-  },
-  {
-    id: 'eraser',
-    to: '/eraser',
-    icon: Eraser,
-    badge: '框外无损',
-    tone: 'blue' as const,
-    title: '框选消除',
-    summary:
-      '矩形框选去水印、文字与杂物，框外像素逐字节无损导出 PNG；默认毫秒级 PatchMatch 零下载，按需切换多核 LaMa 模型。',
-    chips: [
-      { label: 'PatchMatch 零流量', to: '/eraser' },
-      { label: '多核 LaMa', to: '/eraser' },
-      { label: '浮动贴纸', to: '/eraser' },
-    ],
-  },
-  {
-    id: 'collage',
-    to: '/collage',
-    icon: LayoutGrid,
-    badge: '207 套布局',
-    tone: 'pink' as const,
-    title: '拼图工坊',
-    summary:
-      '1~16 张图片网格拼图、原图比例不裁切拼图与长拼图交叉渐变拼接切片；支持自由文字、水印与跨工坊共享透明贴纸库。',
-    chips: [
-      { label: '207 套网格', to: '/collage' },
-      { label: '原图拼图', to: '/collage' },
-      { label: '长拼图切片', to: '/collage' },
+      { label: '框选消除', to: '/photo?mode=eraser' },
+      { label: '拼图工坊', to: '/photo?mode=collage' },
+      { label: '实时压缩', to: '/photo?mode=compress' },
+      { label: '网格切图', to: '/photo?mode=split' },
     ],
   },
   {
@@ -235,8 +204,6 @@ export default function HomeWorkspace() {
               <div className="ws-mock-pills">
                 <span className="is-on">矢量与图标</span>
                 <span>图片工坊</span>
-                <span>框选消除</span>
-                <span>拼图工坊</span>
                 <span>音视频</span>
                 <span>开发工具</span>
               </div>
@@ -380,12 +347,12 @@ export default function HomeWorkspace() {
           </div>
         </section>
 
-        {/* ── 六大工坊等高对称矩阵（3 × 2 严丝合缝零缺口） ── */}
+        {/* ── 四大工坊等高对称矩阵（2 × 2 严丝合缝） ── */}
         <section id="studio-matrix" className="ws-home-section">
           <div className="ws-home-sec-head ws-reveal" data-reveal="">
             <span className="ws-home-sec-eyebrow">WORKSPACES</span>
-            <h2>六大独立工坊，彼此隔离又无缝联动</h2>
-            <p>默认首屏直达「矢量与图标」进入创作；所有工坊均按路由懒加载，单窗口随时一键切换与传图。</p>
+            <h2>四大独立工坊，彼此隔离又无缝联动</h2>
+            <p>默认首屏直达「矢量与图标」进入创作；图片工坊一站汇聚批处理、框选消除与 207 套拼图，全站单窗口一键传图。</p>
           </div>
 
           <div className="ws-bento-grid">
@@ -519,8 +486,6 @@ export default function HomeWorkspace() {
           <div className="ws-home-footer-links">
             <Link to="/">矢量与图标</Link>
             <Link to="/photo">图片工坊</Link>
-            <Link to="/eraser">框选消除</Link>
-            <Link to="/collage">拼图工坊</Link>
             <Link to="/video">音视频</Link>
             <Link to="/tools">开发工具</Link>
           </div>
