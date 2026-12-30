@@ -11,33 +11,45 @@ interface Props {
 
 export function PhotoTray({ store, onPickFiles }: Props) {
   const { t } = useI18n()
-  const { photos, slots, removePhoto, swapSlots, unusedCount, emptyCount, clearAll, setCount } = store
+  const { photos, slots, removePhoto, reorderPhotos, unusedCount, emptyCount, clearAll, setCount, origGrid } = store
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const [overIndex, setOverIndex] = useState<number | null>(null)
+
+  const targetCount = Math.min(16, Math.max(1, photos.length))
+  const canFitCount = !origGrid.enabled && photos.length > 0 && targetCount !== slots.length
 
   return (
     <div className="tray">
       <div className="tray-side">
-        <button type="button" className="btn" onClick={onPickFiles} aria-label={photos.length > 0 ? t('addMore') : t('addPhotos')}>
+        <button
+          type="button"
+          className="btn"
+          onClick={onPickFiles}
+          aria-label={photos.length > 0 ? t('addMore') : t('addPhotos')}
+        >
           <Upload size={14} />
           {photos.length > 0 ? t('addMore') : t('addPhotos')}
         </button>
         <div style={{ display: 'flex', gap: 6 }}>
           <button
             type="button"
-            className="btn btn-icon"
+            className={`btn${canFitCount ? ' is-fit-highlight' : ' btn-icon'}`}
+            style={canFitCount ? { height: 30, padding: '0 8px', fontSize: 11.5 } : undefined}
             title={t('fillFromTray')}
-            disabled={photos.length === 0}
-            onClick={() => setCount(Math.min(16, Math.max(1, photos.length)))}
+            disabled={photos.length === 0 || origGrid.enabled}
+            onClick={() => setCount(targetCount)}
           >
-            <Sparkles size={15} />
+            <Sparkles size={13} />
+            {canFitCount && <span>{t('fitToCount', targetCount)}</span>}
           </button>
           <button
             type="button"
             className="btn btn-icon btn-danger"
             title={t('clearAll')}
             disabled={photos.length === 0}
-            onClick={clearAll}
+            onClick={() => {
+              if (window.confirm('确定清空托盘中的全部图片吗？')) clearAll()
+            }}
           >
             <Trash2 size={15} />
           </button>
@@ -62,7 +74,7 @@ export function PhotoTray({ store, onPickFiles }: Props) {
                   .filter(Boolean)
                   .join(' ')}
                 draggable
-                title={`${photo.name} · ${photo.width}×${photo.height}`}
+                title={`${photo.name} · ${photo.width}×${photo.height}（拖拽调整顺序）`}
                 onDragStart={(e) => {
                   setDragIndex(index)
                   e.dataTransfer.effectAllowed = 'move'
@@ -79,7 +91,7 @@ export function PhotoTray({ store, onPickFiles }: Props) {
                 }}
                 onDrop={(e) => {
                   e.preventDefault()
-                  if (dragIndex != null && dragIndex !== index) swapSlots(dragIndex, index)
+                  if (dragIndex != null && dragIndex !== index) reorderPhotos(dragIndex, index)
                   setDragIndex(null)
                   setOverIndex(null)
                 }}
@@ -94,6 +106,7 @@ export function PhotoTray({ store, onPickFiles }: Props) {
                   type="button"
                   className="tray-remove"
                   title={t('remove')}
+                  aria-label={t('remove')}
                   onClick={(e) => {
                     e.stopPropagation()
                     removePhoto(photo.id)

@@ -1,15 +1,11 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ExportFormat, PhotoItem, TextItem, WatermarkConfig } from '../../../engines/collage/types'
 import { DEFAULT_WATERMARK } from '../../../engines/collage/lib/watermark'
-import { loadImageFiles, disposePhoto } from '../../../engines/collage/lib/image'
+import { loadImageFiles } from '../../../engines/collage/lib/image'
 import { defaultLongStyle, layoutLong, type LongScene, type LongStyle } from '../../../engines/collage/lib/longCollage'
 
 /**
- * 长拼图状态管理
- * ------------------------------------------------------------------
- * 独立于主拼图 useCollage：图片数组 `photos` 的顺序 = 长图从上到下的堆叠顺序。
- * 复用主拼图的解码（loadImageFiles）、水印配置（WatermarkConfig）、
- * 文字图层（TextItem）与导出宽度档位，只是排版与渲染走长图管线。
+ * 长拼图状态管理（支持纵向/横向拼接、拖拽排序、撤销/重做、卸载释放 ObjectURL 与 ZIP 打包）
  */
 
 const DEFAULT_LONG_TEXT = {
@@ -19,12 +15,16 @@ const DEFAULT_LONG_TEXT = {
   lineHeight: 1.25,
 }
 
+const MAX_HISTORY = 30
+const MERGE_WINDOW_MS = 450
+
 export interface LongExportState {
   format: ExportFormat
   quality: number
   width: number
   slice: boolean
   segment: number
+  zipSlices: boolean
 }
 
 const DEFAULT_EXPORT: LongExportState = {
@@ -33,6 +33,13 @@ const DEFAULT_EXPORT: LongExportState = {
   width: 750,
   slice: true,
   segment: 5000,
+  zipSlices: true,
+}
+
+interface LongSnapshot {
+  photos: PhotoItem[]
+  style: LongStyle
+  texts: TextItem[]
 }
 
 export function useLongCollage() {
@@ -44,9 +51,85 @@ export function useLongCollage() {
   const [exportState, setExportStateRaw] = useState<LongExportState>(DEFAULT_EXPORT)
   const [notice, setNotice] = useState<string | null>(null)
 
-  const setStyle = useCallback((patch: Partial<LongStyle>) => {
-    setStyleRaw((prev) => ({ ...prev, ...patch }))
+  const ownedUrlsRef = useRef<Set<string>>(new Set())
+  const historyPastRef = useRef<LongSnapshot[]>([])
+  const historyFutureRef = useRef<LongSnapshot[]>([])
+  const lastMergeRef = useRef<{ key: string; ts: number }>({ key: '', ts: 0 })
+  const [historyFlags, setHistoryFlags] = useState({ canUndo: false, canRedo: false })
+  const syncHistoryFlags = useCallback(() => {
+    setHistoryFlags({
+      canUndo: historyPastRef.current.length > 0,
+      canRedo: historyFutureRef.current.length > 0,
+    })
   }, [])
+
+  const stateRef = useRef<LongSnapshot>({ photos, style, texts })
+  useEffect(() => {
+    stateRef.current = { photos, style, texts }
+  })
+
+  useEffect(() => {
+    const urls = ownedUrlsRef.current
+    return () => {
+      urls.forEach((u) => URL.revokeObjectURL(u))
+      urls.clear()
+    }
+  }, [])
+
+  const pushHistory = useCallback((mergeKey?: string) => {
+    const now = Date.now()
+    if (
+      mergeKey &&
+      lastMergeRef.current.key === mergeKey &&
+      now - lastMergeRef.current.ts < MERGE_WINDOW_MS &&
+      historyPastRef.current.length > 0
+    ) {
+      lastMergeRef.current.ts = now
+      return
+    }
+    lastMergeRef.current = { key: mergeKey ?? '', ts: now }
+    historyPastRef.current = [...historyPastRef.current.slice(-(MAX_HISTORY - 1)), stateRef.current]
+    historyFutureRef.current = []
+    syncHistoryFlags()
+  }, [syncHistoryFlags])
+
+  const undo = useCallback(() => {
+    const past = historyPastRef.current
+    if (past.length === 0) return false
+    const previous = past[past.length - 1]
+    historyPastRef.current = past.slice(0, -1)
+    historyFutureRef.current = [stateRef.current, ...historyFutureRef.current.slice(0, MAX_HISTORY - 1)]
+    lastMergeRef.current = { key: '', ts: 0 }
+    setPhotos(previous.photos)
+    setStyleRaw(previous.style)
+    setTexts(previous.texts)
+    syncHistoryFlags()
+    return true
+  }, [syncHistoryFlags])
+
+  const redo = useCallback(() => {
+    const future = historyFutureRef.current
+    if (future.length === 0) return false
+    const next = future[0]
+    historyFutureRef.current = future.slice(1)
+    historyPastRef.current = [...historyPastRef.current.slice(-(MAX_HISTORY - 1)), stateRef.current]
+    lastMergeRef.current = { key: '', ts: 0 }
+    setPhotos(next.photos)
+    setStyleRaw(next.style)
+    setTexts(next.texts)
+    syncHistoryFlags()
+    return true
+  }, [syncHistoryFlags])
+
+  const { canUndo, canRedo } = historyFlags
+
+  const setStyle = useCallback(
+    (patch: Partial<LongStyle>) => {
+      pushHistory('long-style')
+      setStyleRaw((prev) => ({ ...prev, ...patch }))
+    },
+    [pushHistory],
+  )
 
   const setWatermark = useCallback((patch: Partial<WatermarkConfig>) => {
     setWatermarkRaw((prev) => ({ ...prev, ...patch }))
@@ -56,47 +139,76 @@ export function useLongCollage() {
     setExportStateRaw((prev) => ({ ...prev, ...patch }))
   }, [])
 
-  // atIndex 存在时在指定位置插入（按 index 处插入多条 loaded），否则追加到堆叠末尾。
-  // 用于「素材库插入到长图指定位置」：堆叠里选中某一项后，新素材就插到它后面。
-  const addFiles = useCallback(async (files: File[] | FileList, atIndex?: number) => {
-    const { photos: loaded, errors } = await loadImageFiles(files)
-    if (loaded.length > 0) {
-      setPhotos((prev) => {
-        if (atIndex == null || atIndex < 0 || atIndex > prev.length) return [...prev, ...loaded]
-        const next = prev.slice()
-        next.splice(atIndex, 0, ...loaded)
-        return next
-      })
-    }
-    if (errors.length > 0) setNotice(errors[0])
-    return loaded.length
-  }, [])
+  const addFiles = useCallback(
+    async (files: File[] | FileList, atIndex?: number) => {
+      const { photos: loaded, errors } = await loadImageFiles(files)
+      if (loaded.length > 0) {
+        loaded.forEach((p) => {
+          if (p.url) ownedUrlsRef.current.add(p.url)
+        })
+        pushHistory()
+        setPhotos((prev) => {
+          if (atIndex == null || atIndex < 0 || atIndex > prev.length) return [...prev, ...loaded]
+          const next = prev.slice()
+          next.splice(atIndex, 0, ...loaded)
+          return next
+        })
+      }
+      if (errors.length > 0) setNotice(errors[0])
+      return loaded.length
+    },
+    [pushHistory],
+  )
 
   const removePhoto = useCallback(
     (id: string) => {
-      setPhotos((prev) => {
-        const target = prev.find((p) => p.id === id)
-        if (target) disposePhoto(target)
-        return prev.filter((p) => p.id !== id)
-      })
+      pushHistory()
+      setPhotos((prev) => prev.filter((p) => p.id !== id))
     },
-    [],
+    [pushHistory],
   )
 
-  const movePhoto = useCallback((from: number, direction: -1 | 1) => {
-    setPhotos((prev) => {
+  const movePhoto = useCallback(
+    (from: number, direction: -1 | 1) => {
       const to = from + direction
-      if (from < 0 || to < 0 || from >= prev.length || to >= prev.length) return prev
-      const next = prev.slice()
-      const tmp = next[from]
-      next[from] = next[to]
-      next[to] = tmp
-      return next
-    })
-  }, [])
+      if (from < 0 || to < 0 || from >= stateRef.current.photos.length || to >= stateRef.current.photos.length) return
+      pushHistory()
+      setPhotos((prev) => {
+        if (from < 0 || to < 0 || from >= prev.length || to >= prev.length) return prev
+        const next = prev.slice()
+        const tmp = next[from]
+        next[from] = next[to]
+        next[to] = tmp
+        return next
+      })
+    },
+    [pushHistory],
+  )
+
+  /** 拖拽排序：将 fromIndex 移动至 toIndex */
+  const reorderPhoto = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      if (
+        fromIndex === toIndex ||
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= stateRef.current.photos.length ||
+        toIndex >= stateRef.current.photos.length
+      ) {
+        return
+      }
+      pushHistory()
+      setPhotos((prev) => {
+        const next = prev.slice()
+        const [moved] = next.splice(fromIndex, 1)
+        next.splice(toIndex, 0, moved)
+        return next
+      })
+    },
+    [pushHistory],
+  )
 
   // —— 附加文字 ——
-  // 预览视口中心（0~1），新文字默认落在「右侧当前停靠的那一段」中间，便于就地排版而非跨图居中
   const viewYRef = useRef(0.5)
   const [viewY, setViewYState] = useState(0.5)
   const setViewY = useCallback((v: number) => {
@@ -106,57 +218,87 @@ export function useLongCollage() {
   }, [])
 
   const textSeedRef = useRef(0)
-  const addText = useCallback((partial?: Partial<TextItem>): TextItem => {
-    textSeedRef.current += 1
-    const item: TextItem = {
-      id: `lt${Date.now().toString(36)}${textSeedRef.current.toString(36)}`,
-      content: '',
-      fontFamily: DEFAULT_LONG_TEXT.fontFamily,
-      fontSize: DEFAULT_LONG_TEXT.fontSize,
-      color: DEFAULT_LONG_TEXT.color,
-      bold: false,
-      italic: false,
-      rotation: 0,
-      lineHeight: DEFAULT_LONG_TEXT.lineHeight,
-      letterSpacing: 0,
-      align: 'center',
-      underline: false,
-      strokeWidth: 0,
-      strokeColor: '#111827',
-      shadowBlur: 0,
-      shadowColor: '#000000',
-      shadowOffsetX: 0,
-      shadowOffsetY: 0,
-      opacity: 1,
-      scaleX: 1,
-      scaleY: 1,
-      x: 0.5,
-      y: viewYRef.current ?? 0.5,
-      ...partial,
-    }
-    setTexts((prev) => [...prev, item])
-    return item
-  }, [])
+  const addText = useCallback(
+    (partial?: Partial<TextItem>): TextItem => {
+      pushHistory()
+      textSeedRef.current += 1
+      const item: TextItem = {
+        id: `lt${Date.now().toString(36)}${textSeedRef.current.toString(36)}`,
+        content: '',
+        fontFamily: DEFAULT_LONG_TEXT.fontFamily,
+        fontSize: DEFAULT_LONG_TEXT.fontSize,
+        color: DEFAULT_LONG_TEXT.color,
+        bold: false,
+        italic: false,
+        rotation: 0,
+        lineHeight: DEFAULT_LONG_TEXT.lineHeight,
+        letterSpacing: 0,
+        align: 'center',
+        underline: false,
+        strokeWidth: 0,
+        strokeColor: '#111827',
+        shadowBlur: 0,
+        shadowColor: '#000000',
+        shadowOffsetX: 0,
+        shadowOffsetY: 0,
+        opacity: 1,
+        bgColor: '',
+        bgPadding: 14,
+        bgRadius: 14,
+        scaleX: 1,
+        scaleY: 1,
+        x: 0.5,
+        y: viewYRef.current ?? 0.5,
+        ...partial,
+      }
+      setTexts((prev) => [...prev, item])
+      return item
+    },
+    [pushHistory],
+  )
 
-  const updateText = useCallback((id: string, patch: Partial<TextItem>) => {
-    setTexts((prev) => prev.map((it) => (it.id === id ? { ...it, ...patch } : it)))
-  }, [])
+  const duplicateText = useCallback(
+    (id: string): TextItem | null => {
+      const origin = stateRef.current.texts.find((item) => item.id === id)
+      if (!origin) return null
+      return addText({
+        ...origin,
+        x: Math.min(0.92, origin.x + 0.04),
+        y: Math.min(0.95, origin.y + 0.03),
+      })
+    },
+    [addText],
+  )
 
-  const removeText = useCallback((id: string) => {
-    setTexts((prev) => prev.filter((it) => it.id !== id))
-  }, [])
+  const updateText = useCallback(
+    (id: string, patch: Partial<TextItem>) => {
+      pushHistory(`long-text:${id}`)
+      setTexts((prev) => prev.map((it) => (it.id === id ? { ...it, ...patch } : it)))
+    },
+    [pushHistory],
+  )
+
+  const removeText = useCallback(
+    (id: string) => {
+      pushHistory()
+      setTexts((prev) => prev.filter((it) => it.id !== id))
+    },
+    [pushHistory],
+  )
 
   const clearAll = useCallback(() => {
-    setPhotos((prev) => {
-      prev.forEach(disposePhoto)
-      return []
-    })
+    ownedUrlsRef.current.forEach((u) => URL.revokeObjectURL(u))
+    ownedUrlsRef.current.clear()
+    historyPastRef.current = []
+    historyFutureRef.current = []
+    lastMergeRef.current = { key: '', ts: 0 }
+    syncHistoryFlags()
+    setPhotos([])
     setTexts([])
     setWatermarkRaw(DEFAULT_WATERMARK)
     setWatermarkImage(null)
-  }, [])
+  }, [syncHistoryFlags])
 
-  // 设计尺寸（在 style.width 上的整体高度）
   const layout = useMemo(() => layoutLong(photos, style, style.width), [photos, style])
 
   const scene: LongScene = useMemo(
@@ -170,6 +312,7 @@ export function useLongCollage() {
     setStyle,
     texts,
     addText,
+    duplicateText,
     updateText,
     removeText,
     viewY,
@@ -185,6 +328,11 @@ export function useLongCollage() {
     addFiles,
     removePhoto,
     movePhoto,
+    reorderPhoto,
+    canUndo,
+    canRedo,
+    undo,
+    redo,
     clearAll,
     notice,
     setNotice,

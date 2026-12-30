@@ -3,18 +3,25 @@ import { ImagePlus, Upload } from 'lucide-react'
 import { useI18n } from '../i18n'
 import type { LongStore } from '../hooks/useLongCollage'
 import { drawLongCollage } from '../../../engines/collage/lib/longCollage'
-import { drawText, drawWatermark } from '../../../engines/collage/lib/render'
+import {
+  drawRotatedSelectionBox,
+  drawText,
+  drawWatermark,
+  isPointInRotatedBox,
+  snapToCenter,
+  type RotatedBox,
+} from '../../../engines/collage/lib/render'
 import type { TextItem } from '../../../engines/collage/types'
 
-/** 预览画布的安全高度上限，防止超大长图触发浏览器 canvas 尺寸限制 */
-const PREVIEW_MAX_H = 14000
+/** 预览画布的安全主轴上限，防止超大图触发浏览器 canvas 尺寸限制 */
+const PREVIEW_MAX_MAIN = 14000
 const TAP_THRESHOLD = 6
 
 interface Props {
   store: LongStore
-  /** 当前选中文字 id（与侧栏 TextPanel 共享同一选中态） */
   selectedTextId: string | null
   onSelectText: (id: string | null) => void
+  onEditText?: (id: string) => void
 }
 
 interface TextDrag {
@@ -27,106 +34,124 @@ interface TextDrag {
   moved: boolean
 }
 
-/**
- * 长拼图预览画布。
- * 与导出走同一 drawLongCollage（含模糊边缘 / 文字 / 水印），所见即所得。
- * 额外能力：
- *  - 竖向无限滚动，滚动时把视口中心比例上报给 store，新文字默认落在当前段中间
- *  - 点击 / 拖动文字可直接调整位置（命中测试与绘制同口径，含变形缩放）
- */
-export function LongStage({ store, selectedTextId, onSelectText }: Props) {
+export function LongStage({ store, selectedTextId, onSelectText, onEditText }: Props) {
   const { t } = useI18n()
-  const { scene, layout, setViewY, updateText, texts } = store
+  const { scene, layout, setViewY, updateText, removeText, texts } = store
+  const isHorizontal = scene.style.direction === 'horizontal'
   const scrollerRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  // 离屏基础层缓存：背景/棋盘格 + 图片堆叠 + 标题（静态，仅在这些变化或容器尺寸变化时重画）。
-  // 拖拽文字时直接 drawImage 贴回，避免逐帧重跑 paintCell 的离屏渐变，显著降低卡顿。
   const baseCanvasRef = useRef<HTMLCanvasElement>(document.createElement('canvas'))
   const baseCacheRef = useRef<{
     photos: typeof scene.photos
     style: typeof scene.style
-    designW: number
+    designSize: number
     drawW: number
     drawH: number
   } | null>(null)
   const textDrag = useRef<TextDrag | null>(null)
-  // rAF 合并拖拽位移：一帧只提交一次状态更新，避免高频 pointer 事件导致重渲抖动
   const textDragRaf = useRef<number | null>(null)
-  const pendingTextMove = useRef<{ id: string; x: number; y: number } | null>(null)
-  const [boxW, setBoxW] = useState(0)
+  const pendingTextMove = useRef<{ id: string; x: number; y: number; snapX: boolean; snapY: boolean } | null>(null)
+  const [boxSize, setBoxSize] = useState({ w: 0, h: 0 })
+  const [snapGuides, setSnapGuides] = useState<{ x: boolean; y: boolean }>({ x: false, y: false })
 
-  // 预览绘制尺寸：以设计宽度为准，过低时放大填满可用宽度，高度封顶
+  // 预览绘制尺寸：纵向铺满可用宽、横向铺满可用高，主轴封顶 PREVIEW_MAX_MAIN
   const drawSize = useMemo(() => {
+    if (isHorizontal) {
+      const designH = Math.max(1, layout.height)
+      const availH = Math.max(260, Math.min(560, boxSize.h - 110))
+      let drawH = Math.max(240, Math.round(availH))
+      let drawW = Math.max(1, Math.round((layout.width / designH) * drawH))
+      if (drawW > PREVIEW_MAX_MAIN) {
+        drawW = PREVIEW_MAX_MAIN
+        drawH = Math.max(1, Math.round((designH / Math.max(1, layout.width)) * drawW))
+      }
+      return { designSize: designH, drawW, drawH, targetAxis: drawH }
+    }
     const designW = Math.max(1, layout.width)
-    if (designW <= 0) return null
-    let drawW = Math.max(designW, Math.round(boxW))
-    if (layout.height > 0 && (layout.height / designW) * drawW > PREVIEW_MAX_H) {
-      drawW = Math.max(1, Math.floor((PREVIEW_MAX_H * designW) / layout.height))
+    let drawW = Math.max(designW, Math.round(boxSize.w))
+    if (layout.height > 0 && (layout.height / designW) * drawW > PREVIEW_MAX_MAIN) {
+      drawW = Math.max(1, Math.floor((PREVIEW_MAX_MAIN * designW) / layout.height))
     }
     const drawH = Math.max(1, Math.round((layout.height / designW) * drawW))
-    return { designW, drawW, drawH }
-  }, [layout, boxW])
+    return { designSize: designW, drawW, drawH, targetAxis: drawW }
+  }, [layout, boxSize, isHorizontal])
 
   useEffect(() => {
     const el = scrollerRef.current
     if (!el) return
     const ro = new ResizeObserver((entries) => {
-      const w = entries[0]?.contentRect.width ?? 0
-      setBoxW(w)
+      const cr = entries[0]?.contentRect
+      if (cr) setBoxSize({ w: cr.width, h: cr.height })
     })
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
 
-  // 滚动时上报视口中心比例（0~1），供新文字定位到当前段中间
+  // Delete/Backspace 删除选中文字，Escape 取消选中
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedTextId) {
+        e.preventDefault()
+        removeText(selectedTextId)
+        onSelectText(null)
+      } else if (e.key === 'Escape' && selectedTextId) {
+        onSelectText(null)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [selectedTextId, removeText, onSelectText])
+
   const handleScroll = useCallback(() => {
     const el = scrollerRef.current
     if (!el || el.scrollHeight <= 0) return
     setViewY((el.scrollTop + el.clientHeight / 2) / el.scrollHeight)
   }, [setViewY])
 
-  /** 计算文字在画布设计坐标系里的外接盒（与 drawText 使用同一 fontSize 缩放） */
-  const textBounds = useCallback(
-    (text: TextItem, w: number, h: number): { x: number; y: number; w: number; h: number } | null => {
-      const canvas = canvasRef.current
-      const ctx = canvas?.getContext('2d')
-      if (!ctx || !text.content || w <= 0 || h <= 0) return null
-      const scale = w / 1600
-      const fontSize = Math.max(1, text.fontSize * scale)
-      ctx.font = `${text.italic ? 'italic ' : ''}${text.bold ? '700 ' : '400 '}${fontSize}px "${text.fontFamily}", sans-serif`
-      const letterSpacing = (text.letterSpacing ?? 0) * scale
-      const lines = text.content.split('\n')
-      let maxW = 0
-      for (const line of lines) {
-        const lw = ctx.measureText(line).width + Math.max(0, line.length - 1) * letterSpacing
-        maxW = Math.max(maxW, lw)
-      }
-      const lineHeight = fontSize * (text.lineHeight ?? 1.25)
-      const wScale = text.scaleX ?? 1
-      const hScale = text.scaleY ?? 1
-      const cx = text.x * w
-      const cy = text.y * h
-      // 斜切按「中心为原点的水平剪切」计入外接盒：x 方向整体加宽 |tan| * 半高
-      const W = maxW * wScale
-      const H = lines.length * lineHeight * hScale
-      const shear = Math.abs(Math.tan(((text.skewX ?? 0) * Math.PI) / 180)) * H * 0.5
-      return { x: cx - W / 2 - shear, y: cy - H / 2, w: W + shear * 2, h: H }
-    },
-    [],
-  )
+  /** 计算文字在画布坐标系里的旋转包围盒（精确支持任意旋转角度与胶囊底色） */
+  const textBox = useCallback((text: TextItem, w: number, h: number): RotatedBox | null => {
+    const canvas = canvasRef.current
+    const ctx = canvas?.getContext('2d')
+    if (!ctx || !text.content || w <= 0 || h <= 0) return null
+    const scale = w / 1600
+    const fontSize = Math.max(1, text.fontSize * scale)
+    ctx.font = `${text.italic ? 'italic ' : ''}${text.bold ? '700 ' : '400 '}${fontSize}px "${text.fontFamily}", sans-serif`
+    const letterSpacing = (text.letterSpacing ?? 0) * scale
+    const lines = text.content.split('\n')
+    let maxW = 0
+    for (const line of lines) {
+      const lw = ctx.measureText(line).width + Math.max(0, line.length - 1) * letterSpacing
+      maxW = Math.max(maxW, lw)
+    }
+    const lineHeight = fontSize * (text.lineHeight ?? 1.25)
+    const padX = text.bgColor ? (text.bgPadding ?? 14) * 1.45 * scale * 2 : 0
+    const padY = text.bgColor ? (text.bgPadding ?? 14) * 0.72 * scale * 2 : 0
+    const W = (maxW + padX) * (text.scaleX ?? 1)
+    const H = (lines.length * lineHeight + padY) * (text.scaleY ?? 1)
+    const shear = Math.abs(Math.tan(((text.skewX ?? 0) * Math.PI) / 180)) * H * 0.5
+    return {
+      cx: text.x * w,
+      cy: text.y * h,
+      w: W + shear * 2,
+      h: H,
+      rotationDeg: text.rotation ?? 0,
+    }
+  }, [])
 
-  // 基础层按需重画（仅图片/样式/尺寸变化时）+ 动态层（文字/水印/选中框）合成绘制。
+  // 基础层按需缓存 + 动态层（文字 / 水印 / 旋转选中框 / 中心磁吸线）
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas || !drawSize || scene.photos.length === 0) return
-    const { designW, drawW, drawH } = drawSize
+    const { designSize, drawW, drawH, targetAxis } = drawSize
     const base = baseCanvasRef.current
     const prev = baseCacheRef.current
     const baseDirty =
       !prev ||
       prev.photos !== scene.photos ||
       prev.style !== scene.style ||
-      prev.designW !== designW ||
+      prev.designSize !== designSize ||
       prev.drawW !== drawW ||
       prev.drawH !== drawH ||
       base.width !== drawW ||
@@ -137,14 +162,14 @@ export function LongStage({ store, selectedTextId, onSelectText }: Props) {
       if (base.height !== drawH) base.height = drawH
       const bCtx = base.getContext('2d')
       if (bCtx) {
-        drawLongCollage(bCtx, { ...scene, style: { ...scene.style, width: designW } }, drawW, {
+        drawLongCollage(bCtx, { ...scene, style: { ...scene.style, width: designSize } }, targetAxis, {
           layers: 'base',
           checkerboard: scene.style.transparent,
         })
         baseCacheRef.current = {
           photos: scene.photos,
           style: scene.style,
-          designW,
+          designSize,
           drawW,
           drawH,
         }
@@ -158,34 +183,48 @@ export function LongStage({ store, selectedTextId, onSelectText }: Props) {
 
     if (base.width === drawW && base.height === drawH) ctx.drawImage(base, 0, 0)
 
-    // 附加文字（动态层）
     if (scene.texts) {
       for (const text of scene.texts) {
         drawText(ctx, text, drawW, drawH)
       }
     }
-    // 水印叠加最上层
     if (scene.watermark) {
       drawWatermark(ctx, scene.watermark, scene.watermarkImage ?? null, drawW, drawH)
     }
 
-    // 选中文字虚线框（在画布设计坐标系里绘制）
+    // 中心磁吸参考线
+    if (snapGuides.x || snapGuides.y) {
+      ctx.save()
+      ctx.setLineDash([6, 4])
+      ctx.lineWidth = 1.5
+      if (snapGuides.x) {
+        ctx.strokeStyle = '#2192eb'
+        ctx.beginPath()
+        ctx.moveTo(drawW / 2, 0)
+        ctx.lineTo(drawW / 2, drawH)
+        ctx.stroke()
+      }
+      if (snapGuides.y) {
+        ctx.strokeStyle = '#ff7b95'
+        ctx.beginPath()
+        ctx.moveTo(0, drawH / 2)
+        ctx.lineTo(drawW, drawH / 2)
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
+
+    // 旋转贴合选中虚线框
     if (selectedTextId) {
       const st = texts.find((ite) => ite.id === selectedTextId)
-      const b = st ? textBounds(st, drawW, drawH) : null
-      if (b) {
-        const pad = 6
-        ctx.save()
-        ctx.setLineDash([5, 4])
-        ctx.lineWidth = 1.5
-        ctx.strokeStyle = '#2563eb'
-        ctx.strokeRect(b.x - pad, b.y - pad, b.w + pad * 2, (b.h || 0) + pad * 2)
-        ctx.restore()
+      const box = st ? textBox(st, drawW, drawH) : null
+      if (box) {
+        drawRotatedSelectionBox(ctx, box, '#2192eb', 6)
       }
     }
-  }, [scene, selectedTextId, drawSize, texts, textBounds])
+  }, [scene, selectedTextId, drawSize, texts, textBox, snapGuides])
 
-  /** 命中测试：返回鼠标位置下的文字 id（后加入的在上层） */
+  /** 精确旋转命中测试 */
   const textAt = useCallback(
     (clientX: number, clientY: number): string | null => {
       const canvas = canvasRef.current
@@ -195,12 +234,12 @@ export function LongStage({ store, selectedTextId, onSelectText }: Props) {
       const x = ((clientX - rect.left) * canvas.width) / rect.width
       const y = ((clientY - rect.top) * canvas.height) / rect.height
       for (let i = texts.length - 1; i >= 0; i--) {
-        const b = textBounds(texts[i], canvas.width, canvas.height)
-        if (b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return texts[i].id
+        const box = textBox(texts[i], canvas.width, canvas.height)
+        if (box && isPointInRotatedBox(x, y, box, 6)) return texts[i].id
       }
       return null
     },
-    [texts, textBounds, scene.photos.length],
+    [texts, textBox, scene.photos.length],
   )
 
   const onPointerDown = useCallback(
@@ -239,16 +278,25 @@ export function LongStage({ store, selectedTextId, onSelectText }: Props) {
       const dy = e.clientY - td.startY
       if (!td.moved && Math.hypot(dx, dy) < TAP_THRESHOLD) return
       td.moved = true
-      // 屏幕像素位移 → 画布比例位移（canvas CSS 宽即画布逻辑宽）
-      const nx = td.startTextX + dx / rect.width
-      const ny = td.startTextY + dy / rect.height
-      pendingTextMove.current = { id: td.textId, x: Math.min(1, Math.max(0, nx)), y: Math.min(1, Math.max(0, ny)) }
+      const rawX = Math.min(1, Math.max(0, td.startTextX + dx / rect.width))
+      const rawY = Math.min(1, Math.max(0, td.startTextY + dy / rect.height))
+      const snapped = snapToCenter(rawX, rawY)
+      pendingTextMove.current = {
+        id: td.textId,
+        x: snapped.x,
+        y: snapped.y,
+        snapX: snapped.snapX,
+        snapY: snapped.snapY,
+      }
       if (textDragRaf.current == null) {
         textDragRaf.current = requestAnimationFrame(() => {
           textDragRaf.current = null
           const p = pendingTextMove.current
           pendingTextMove.current = null
-          if (p) updateText(p.id, { x: p.x, y: p.y })
+          if (p) {
+            updateText(p.id, { x: p.x, y: p.y })
+            setSnapGuides({ x: p.snapX, y: p.snapY })
+          }
         })
       }
     },
@@ -258,7 +306,6 @@ export function LongStage({ store, selectedTextId, onSelectText }: Props) {
   const onPointerUp = useCallback(
     (e: React.PointerEvent<HTMLCanvasElement>) => {
       if (textDrag.current?.pointerId === e.pointerId) {
-        // 拖拽结束时立即落定最后一个待提交的位置，避免丢帧
         if (textDragRaf.current != null) {
           cancelAnimationFrame(textDragRaf.current)
           textDragRaf.current = null
@@ -267,9 +314,18 @@ export function LongStage({ store, selectedTextId, onSelectText }: Props) {
         pendingTextMove.current = null
         if (p) updateText(p.id, { x: p.x, y: p.y })
         textDrag.current = null
+        setSnapGuides({ x: false, y: false })
       }
     },
     [updateText],
+  )
+
+  const onDoubleClick = useCallback(
+    (e: React.MouseEvent<HTMLCanvasElement>) => {
+      const id = textAt(e.clientX, e.clientY)
+      if (id && onEditText) onEditText(id)
+    },
+    [textAt, onEditText],
   )
 
   if (scene.photos.length === 0) {
@@ -279,8 +335,8 @@ export function LongStage({ store, selectedTextId, onSelectText }: Props) {
           <div className="long-empty-icon">
             <ImagePlus size={26} />
           </div>
-          <h3>长拼图 · 无缝拼接与交叉渐变</h3>
-          <p>支持批量拖入多张图片、按顺序纵向拼接并自由叠加文字与切片导出</p>
+          <h3>长拼图 · 纵向长图与横向长卷</h3>
+          <p>支持多图拖拽排序、无痕交叉过渡或留白圆角拼接、一键打包切片 ZIP</p>
           <button
             type="button"
             className="btn btn-primary stage-empty-btn"
@@ -296,19 +352,33 @@ export function LongStage({ store, selectedTextId, onSelectText }: Props) {
   }
 
   return (
-    <div ref={scrollerRef} className="stage long-stage" onScroll={handleScroll}>
-      <canvas
-        ref={canvasRef}
-        className="long-preview"
-        style={{ width: '100%', height: 'auto', cursor: selectedTextId ? 'grab' : 'default', touchAction: 'pan-y' }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        onContextMenu={(e) => e.preventDefault()}
-      />
+    <div
+      ref={scrollerRef}
+      className={`stage long-stage${isHorizontal ? ' is-horizontal' : ''}`}
+      onScroll={handleScroll}
+    >
+      <div className={isHorizontal ? 'long-horizontal-scroll' : 'long-vertical-wrap'}>
+        <canvas
+          ref={canvasRef}
+          className={`long-preview${isHorizontal ? ' is-horizontal' : ''}`}
+          style={{
+            width: isHorizontal ? `${drawSize.drawW}px` : '100%',
+            height: isHorizontal ? `${drawSize.drawH}px` : 'auto',
+            cursor: selectedTextId ? 'grab' : 'default',
+            touchAction: isHorizontal ? 'pan-x' : 'pan-y',
+          }}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          onDoubleClick={onDoubleClick}
+          onContextMenu={(e) => e.preventDefault()}
+        />
+      </div>
       <div className="long-stage-bar">
-        <span>{t('longTotalHeight')}: {layout.height}px × {layout.width}px</span>
+        <span>
+          {isHorizontal ? '横向长卷' : '纵向长图'}：{layout.width} × {layout.height} px
+        </span>
         <span className="long-stage-hint">{t('longTextDragHint')}</span>
         <button type="button" className="btn btn-ghost" onClick={() => document.getElementById('long-file')?.click()}>
           <Upload size={14} />

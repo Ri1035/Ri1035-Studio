@@ -16,6 +16,246 @@ import { canvasRatioFromContent, computeContentRatio, isCellResized, parseRatio,
  */
 export const BASE_WIDTH = 1600
 
+export interface BackgroundGradientPreset {
+  id: string
+  name: string
+  from: string
+  to: string
+  angle: number
+  css: string
+}
+
+/** 内置 6 套高颜值柔光渐变背景预设（对齐粉蓝主题与常见社媒拼图风格） */
+export const BACKGROUND_GRADIENTS: BackgroundGradientPreset[] = [
+  {
+    id: 'sky-sakura',
+    name: '晴蓝樱粉',
+    from: '#B1E0F6',
+    to: '#FAC1D7',
+    angle: 135,
+    css: 'linear-gradient(135deg, #B1E0F6 0%, #FAC1D7 100%)',
+  },
+  {
+    id: 'mint-breeze',
+    name: '薄荷海风',
+    from: '#D1FAE5',
+    to: '#BAE6FD',
+    angle: 135,
+    css: 'linear-gradient(135deg, #D1FAE5 0%, #BAE6FD 100%)',
+  },
+  {
+    id: 'warm-sunset',
+    name: '暖桃落日',
+    from: '#FDE68A',
+    to: '#FBCFE8',
+    angle: 135,
+    css: 'linear-gradient(135deg, #FDE68A 0%, #FBCFE8 100%)',
+  },
+  {
+    id: 'soft-lilac',
+    name: '香芋轻雾',
+    from: '#E0E7FF',
+    to: '#FCE7F3',
+    angle: 135,
+    css: 'linear-gradient(135deg, #E0E7FF 0%, #FCE7F3 100%)',
+  },
+  {
+    id: 'cream-paper',
+    name: '奶油宣纸',
+    from: '#FAF7F2',
+    to: '#E7E0D4',
+    angle: 160,
+    css: 'linear-gradient(160deg, #FAF7F2 0%, #E7E0D4 100%)',
+  },
+  {
+    id: 'midnight-ink',
+    name: '极夜深蓝',
+    from: '#0F172A',
+    to: '#1E3A5F',
+    angle: 135,
+    css: 'linear-gradient(135deg, #0F172A 0%, #1E3A5F 100%)',
+  },
+]
+
+export interface StylePreset {
+  id: string
+  name: string
+  desc: string
+  swatch: string
+  patch: Partial<CanvasStyle>
+}
+
+/** 一键风格模板：同时配置边距、间距、圆角、阴影与背景 */
+export const STYLE_PRESETS: StylePreset[] = [
+  {
+    id: 'minimal-white',
+    name: '极简白框',
+    desc: '经典干净白边',
+    swatch: '#ffffff',
+    patch: {
+      seamless: false,
+      transparent: false,
+      bgType: 'solid',
+      background: '#ffffff',
+      margin: 24,
+      gap: 14,
+      radius: 8,
+      cardShadow: 0,
+    },
+  },
+  {
+    id: 'polaroid-card',
+    name: '拍立得留白',
+    desc: '奶油纸感+柔影',
+    swatch: 'linear-gradient(160deg, #FAF7F2, #E7E0D4)',
+    patch: {
+      seamless: false,
+      transparent: false,
+      bgType: 'gradient',
+      bgGradient: 'cream-paper',
+      background: '#faf7f2',
+      margin: 44,
+      gap: 22,
+      radius: 14,
+      cardShadow: 18,
+    },
+  },
+  {
+    id: 'sky-sakura-card',
+    name: '晴蓝樱粉',
+    desc: '柔光粉蓝+立体影',
+    swatch: 'linear-gradient(135deg, #B1E0F6, #FAC1D7)',
+    patch: {
+      seamless: false,
+      transparent: false,
+      bgType: 'gradient',
+      bgGradient: 'sky-sakura',
+      background: '#b1e0f6',
+      margin: 40,
+      gap: 20,
+      radius: 20,
+      cardShadow: 22,
+    },
+  },
+  {
+    id: 'film-dark',
+    name: '胶片黑框',
+    desc: '暗黑影展质感',
+    swatch: '#111827',
+    patch: {
+      seamless: false,
+      transparent: false,
+      bgType: 'solid',
+      background: '#111827',
+      margin: 34,
+      gap: 16,
+      radius: 6,
+      cardShadow: 12,
+    },
+  },
+  {
+    id: 'soft-blur',
+    name: '首图柔焦',
+    desc: '主图高斯模糊铺底',
+    swatch: 'linear-gradient(135deg, #93c5fd, #f9a8d4)',
+    patch: {
+      seamless: false,
+      transparent: false,
+      bgType: 'blur',
+      bgBlurAmount: 32,
+      margin: 48,
+      gap: 20,
+      radius: 18,
+      cardShadow: 24,
+    },
+  },
+  {
+    id: 'magazine-seamless',
+    name: '杂志无缝',
+    desc: '零缝隙紧密拼贴',
+    swatch: 'linear-gradient(90deg, #2192EB 50%, #FF7B95 50%)',
+    patch: {
+      seamless: true,
+      cardShadow: 0,
+    },
+  },
+]
+
+export interface RotatedBox {
+  cx: number
+  cy: number
+  w: number
+  h: number
+  rotationDeg: number
+}
+
+/** 精确命中检测：将指针坐标反旋转回元素局部坐标系判定（支持任意旋转角度） */
+export function isPointInRotatedBox(px: number, py: number, box: RotatedBox, pad = 6): boolean {
+  const dx = px - box.cx
+  const dy = py - box.cy
+  const rad = (-box.rotationDeg * Math.PI) / 180
+  const cos = Math.cos(rad)
+  const sin = Math.sin(rad)
+  const lx = dx * cos - dy * sin
+  const ly = dx * sin + dy * cos
+  return Math.abs(lx) <= box.w / 2 + pad && Math.abs(ly) <= box.h / 2 + pad
+}
+
+/** 在 Canvas 上按旋转角度绘制贴合的虚线选中框 */
+export function drawRotatedSelectionBox(
+  ctx: CanvasRenderingContext2D,
+  box: RotatedBox,
+  color = '#2192eb',
+  pad = 6,
+): void {
+  ctx.save()
+  ctx.translate(box.cx, box.cy)
+  if (box.rotationDeg !== 0) ctx.rotate((box.rotationDeg * Math.PI) / 180)
+  ctx.setLineDash([5, 4])
+  ctx.lineWidth = 1.5
+  ctx.strokeStyle = color
+  ctx.strokeRect(-box.w / 2 - pad, -box.h / 2 - pad, box.w + pad * 2, box.h + pad * 2)
+  ctx.restore()
+}
+
+/** 拖拽中心磁吸计算（0~1 比例坐标） */
+export function snapToCenter(
+  x: number,
+  y: number,
+  threshold = 0.016,
+): { x: number; y: number; snapX: boolean; snapY: boolean } {
+  const snapX = Math.abs(x - 0.5) <= threshold
+  const snapY = Math.abs(y - 0.5) <= threshold
+  return {
+    x: snapX ? 0.5 : x,
+    y: snapY ? 0.5 : y,
+    snapX,
+    snapY,
+  }
+}
+
+/** 在画布上填充指定预设的线性渐变背景 */
+export function drawGradientFill(
+  ctx: CanvasRenderingContext2D,
+  gradientId: string | undefined,
+  width: number,
+  height: number,
+): void {
+  const preset =
+    BACKGROUND_GRADIENTS.find((g) => g.id === gradientId) ?? BACKGROUND_GRADIENTS[0]
+  const rad = ((preset.angle - 90) * Math.PI) / 180
+  const cx = width / 2
+  const cy = height / 2
+  const diag = Math.hypot(width, height) / 2
+  const dx = Math.cos(rad) * diag
+  const dy = Math.sin(rad) * diag
+  const grad = ctx.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy)
+  grad.addColorStop(0, preset.from)
+  grad.addColorStop(1, preset.to)
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, width, height)
+}
+
 export const DEFAULT_TRANSFORM: PhotoTransform = {
   zoom: 1,
   offsetX: 0,
@@ -441,6 +681,24 @@ export function drawText(ctx: CanvasRenderingContext2D, text: TextItem, width: n
 
   ctx.globalAlpha = Math.min(1, Math.max(0, text.opacity ?? 1))
 
+  // 胶囊背景底板（如设置 bgColor，则在文字背后绘制圆角胶囊）
+  if (text.bgColor) {
+    const padX = ((text.bgPadding ?? 14) * 1.45) * scale
+    const padY = (text.bgPadding ?? 14) * 0.72 * scale
+    const totalH = lines.length * lineHeight
+    const boxW = maxW + padX * 2
+    const boxH = totalH + padY * 2
+    const boxRadius = (text.bgRadius ?? 14) * scale
+    ctx.save()
+    ctx.shadowBlur = 0
+    ctx.shadowOffsetX = 0
+    ctx.shadowOffsetY = 0
+    ctx.fillStyle = text.bgColor
+    roundRectPath(ctx, -boxW / 2, -boxH / 2, boxW, boxH, boxRadius)
+    ctx.fill()
+    ctx.restore()
+  }
+
   // 阴影
   const shadowBlur = (text.shadowBlur ?? 0) * scale
   if (shadowBlur > 0) {
@@ -597,8 +855,34 @@ export function drawCollage(
 
   const opaque = !scene.style.transparent
   if (opaque) {
-    ctx.fillStyle = scene.style.background
-    ctx.fillRect(0, 0, width, height)
+    const bgType = scene.style.bgType ?? 'solid'
+    if (bgType === 'gradient') {
+      drawGradientFill(ctx, scene.style.bgGradient, width, height)
+    } else if (bgType === 'blur') {
+      const firstPhoto = scene.slots.find((p): p is PhotoItem => p != null && p.width > 0 && p.height > 0)
+      if (firstPhoto) {
+        const blurPx = Math.max(4, (scene.style.bgBlurAmount ?? 28) * scale)
+        const expand = blurPx * 2.2
+        const fitScale = Math.max((width + expand * 2) / firstPhoto.width, (height + expand * 2) / firstPhoto.height)
+        const dw = firstPhoto.width * fitScale
+        const dh = firstPhoto.height * fitScale
+        ctx.save()
+        ctx.fillStyle = scene.style.background
+        ctx.fillRect(0, 0, width, height)
+        ctx.filter = `blur(${blurPx}px)`
+        ctx.drawImage(firstPhoto.source, (width - dw) / 2, (height - dh) / 2, dw, dh)
+        ctx.filter = 'none'
+        // 叠加柔和浅雾，确保前景格子更干净清晰
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)'
+        ctx.fillRect(0, 0, width, height)
+        ctx.restore()
+      } else {
+        drawGradientFill(ctx, scene.style.bgGradient ?? 'sky-sakura', width, height)
+      }
+    } else {
+      ctx.fillStyle = scene.style.background
+      ctx.fillRect(0, 0, width, height)
+    }
   } else if (options.checkerboard) {
     drawCheckerboard(ctx, width, height)
   }
@@ -641,6 +925,8 @@ export function drawCollage(
     return 0
   })
 
+  const cardShadow = !scene.style.seamless ? Math.max(0, (scene.style.cardShadow ?? 0) * scale) : 0
+
   drawOrder.forEach((name) => {
     const cell = cells[name]
     if (!cell || cell.w <= 0 || cell.h <= 0) return
@@ -649,6 +935,17 @@ export function drawCollage(
 
     const photo = scene.slots[index]
     if (photo) {
+      if (cardShadow > 0) {
+        ctx.save()
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.24)'
+        ctx.shadowBlur = cardShadow * 1.4
+        ctx.shadowOffsetX = 0
+        ctx.shadowOffsetY = cardShadow * 0.45
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.01)'
+        roundRectPath(ctx, cell.x, cell.y, cell.w, cell.h, radius)
+        ctx.fill()
+        ctx.restore()
+      }
       const transform = scene.transforms[photo.id] ?? DEFAULT_TRANSFORM
       drawPhoto(ctx, photo, transform, cell, radius)
     } else if (options.showPlaceholders) {
@@ -666,7 +963,7 @@ export function drawCollage(
       ctx.save()
       roundRectPath(ctx, cell.x, cell.y, cell.w, cell.h, radius)
       ctx.lineWidth = Math.max(2, width * 0.0035)
-      ctx.strokeStyle = '#2563eb'
+      ctx.strokeStyle = '#2192eb'
       ctx.stroke()
       ctx.restore()
     }

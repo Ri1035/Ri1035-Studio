@@ -1,4 +1,3 @@
-import { Download, Loader2 } from 'lucide-react'
 import { Field, NumberInput, Segmented, Slider } from './ui/Controls'
 import { useI18n } from '../i18n'
 import type { CollageStore } from '../hooks/useCollage'
@@ -14,19 +13,15 @@ import { formatBytes } from '../../../engines/collage/lib/image'
 
 interface Props {
   store: CollageStore
-  busy: boolean
   lastResult: { size: number; width: number; height: number } | null
-  onExport: () => void
 }
 
-export function ExportPanel({ store, busy, lastResult, onExport }: Props) {
+export function ExportPanel({ store, lastResult }: Props) {
   const { t } = useI18n()
-  const { exportOptions, setExportOptions, setStyle, scene, style, filledCount } = store
+  const { exportOptions, setExportOptions, setStyle, scene, style } = store
 
-  // 输出尺寸唯一事实源：自定义比例 → 输出 = 画布尺寸精确值；其它 → 导出宽度 + 比例推导
   const size = computeExportSize(scene, exportOptions)
   const isPreset = EXPORT_WIDTH_PRESETS.includes(exportOptions.width)
-  // 自定义画布比例下「输出 = 画布尺寸」，导出宽度档位改为等比缩放画布尺寸，保证联动
   const isCustomRatio = style.ratio === 'custom'
 
   const applyExportWidth = (width: number) => {
@@ -109,16 +104,6 @@ export function ExportPanel({ store, busy, lastResult, onExport }: Props) {
               : t('exportSizeHint')}
         </div>
       </Field>
-
-      <button
-        type="button"
-        className="btn btn-primary btn-lg"
-        disabled={busy || filledCount === 0}
-        onClick={onExport}
-      >
-        {busy ? <Loader2 size={16} className="spin" /> : <Download size={16} />}
-        {busy ? t('downloading') : t('download')}
-      </button>
     </>
   )
 }

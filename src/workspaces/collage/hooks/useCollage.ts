@@ -1,21 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { AssetOverlay, CanvasStyle, CellBorder, CellSizeScale, ExportOptions, GridLayout, OriginalGridConfig, PhotoItem, PhotoTransform, TextItem, WatermarkConfig } from '../../../engines/collage/types'
+import type {
+  AssetOverlay,
+  CanvasStyle,
+  CellBorder,
+  CellSizeScale,
+  ExportOptions,
+  GridLayout,
+  OriginalGridConfig,
+  PhotoItem,
+  PhotoTransform,
+  TextItem,
+  WatermarkConfig,
+} from '../../../engines/collage/types'
 import { getLayoutsForCount, MAX_COUNT, MIN_COUNT } from '../../../engines/collage/lib/layouts'
 import { applyTrackScale, fitOriginalGrid, parseRatio, solveOriginalGrid } from '../../../engines/collage/lib/geometry'
 import { BASE_WIDTH, DEFAULT_TRANSFORM, effectiveStyle, type CollageScene } from '../../../engines/collage/lib/render'
 import { DEFAULT_WATERMARK } from '../../../engines/collage/lib/watermark'
-import { loadImageFiles, disposePhoto } from '../../../engines/collage/lib/image'
+import { loadImageFiles } from '../../../engines/collage/lib/image'
 
 /**
- * 编辑器状态管理
- * ------------------------------------------------------------------
- * 核心约定：**图片数组的顺序就是画面的排布顺序**。
- *   格子[i] 显示的永远是 photos[i]，没有第二份「谁在哪个格子」的映射表。
- *
- * 这样换来三点好处：
- *   1. 切换布局 / 改变图片数量时无需重新映射，自动保持一致
- *   2. 交换、排序、删除都退化成数组操作，不会出现状态不同步
- *   3. 超出格子数的图片自然成为「未使用」，逻辑自洽
+ * 编辑器状态管理（支持 30 步轻量撤销/重做、空画布批量导入自动适配张数、卸载自动释放 ObjectURL）
  */
 
 export const DEFAULT_STYLE: CanvasStyle = {
@@ -26,6 +30,10 @@ export const DEFAULT_STYLE: CanvasStyle = {
   gap: 12,
   radius: 0,
   background: '#ffffff',
+  bgType: 'solid',
+  bgGradient: 'sky-sakura',
+  bgBlurAmount: 28,
+  cardShadow: 0,
   transparent: false,
   seamless: false,
 }
@@ -52,9 +60,14 @@ export const DEFAULT_TEXT = {
   shadowOffsetX: 0,
   shadowOffsetY: 0,
   opacity: 1,
+  bgColor: '',
+  bgPadding: 14,
+  bgRadius: 14,
 }
 
 const SETTINGS_KEY = 'merge-image:settings'
+const MAX_HISTORY = 30
+const MERGE_WINDOW_MS = 450
 
 /** 原图比例拼图默认配置（关闭；2 行 × 2 列，启用时会按图片数自动补足容量） */
 export const DEFAULT_ORIG_GRID: OriginalGridConfig = { enabled: false, rows: 2, cols: 2 }
@@ -65,27 +78,18 @@ interface PersistedSettings {
   origGrid: OriginalGridConfig
 }
 
-function readParams(): { count: number; layoutIndex: number; origGrid?: Partial<OriginalGridConfig> } {
-  if (typeof window === 'undefined') return { count: 2, layoutIndex: 0, origGrid: undefined }
-  const params = new URLSearchParams(window.location.search)
-  const count = Number(params.get('count'))
-  const layout = Number(params.get('layout'))
-  // 原图比例拼图：og=1/0 强制开关；orr/orc 行列数（1~16）
-  const og = params.get('og')
-  const orr = Number(params.get('orr'))
-  const orc = Number(params.get('orc'))
-  const hasOrigGrid = og === '1' || og === '0' || (Number.isFinite(orr) && orr >= 1 && orr <= 16) || (Number.isFinite(orc) && orc >= 1 && orc <= 16)
-  return {
-    count: Number.isFinite(count) && count >= MIN_COUNT && count <= MAX_COUNT ? Math.round(count) : 2,
-    layoutIndex: Number.isFinite(layout) && layout >= 0 ? Math.round(layout) : 0,
-    origGrid: hasOrigGrid
-      ? {
-          ...(og === '1' ? { enabled: true } : og === '0' ? { enabled: false } : null),
-          ...(Number.isFinite(orr) && orr >= 1 ? { rows: Math.min(16, Math.round(orr)) } : null),
-          ...(Number.isFinite(orc) && orc >= 1 ? { cols: Math.min(16, Math.round(orc)) } : null),
-        }
-      : undefined,
-  }
+interface CollageSnapshot {
+  count: number
+  layoutIndex: number
+  origGrid: OriginalGridConfig
+  photos: PhotoItem[]
+  transforms: Record<string, PhotoTransform>
+  texts: TextItem[]
+  cellBorders: Record<string, CellBorder>
+  cellSizes: Record<string, CellSizeScale>
+  cellTrack: Record<string, CellSizeScale>
+  overlays: AssetOverlay[]
+  style: CanvasStyle
 }
 
 function loadSettings(): PersistedSettings {
@@ -104,52 +108,135 @@ function loadSettings(): PersistedSettings {
 }
 
 export function useCollage() {
-  const [boot] = useState(() => ({
-    initial: readParams(),
-    persisted: loadSettings(),
-  }))
+  const [persisted] = useState(loadSettings)
 
-  const [count, setCountRaw] = useState(() => boot.initial.count)
-  const [layoutIndex, setLayoutIndexRaw] = useState(() => boot.initial.layoutIndex)
-  const [origGrid, setOrigGridRaw] = useState<OriginalGridConfig>(() => ({
-    ...boot.persisted.origGrid,
-    ...(boot.initial.origGrid ?? {}),
-  }))
+  const [count, setCountRaw] = useState(2)
+  const [layoutIndex, setLayoutIndexRaw] = useState(0)
+  const [origGrid, setOrigGridRaw] = useState<OriginalGridConfig>(() => persisted.origGrid)
   const [photos, setPhotos] = useState<PhotoItem[]>([])
   const [transforms, setTransforms] = useState<Record<string, PhotoTransform>>({})
   const [texts, setTexts] = useState<TextItem[]>([])
   const [cellBorders, setCellBorders] = useState<Record<string, CellBorder>>({})
   const [cellSizes, setCellSizes] = useState<Record<string, CellSizeScale>>({})
-  // 自适应框体调整：单格所占行列的 fr 权重乘子（烘焙进 scene.layout 的轨道）
   const [cellTrack, setCellTrack] = useState<Record<string, CellSizeScale>>({})
   const [overlays, setOverlays] = useState<AssetOverlay[]>([])
   const [watermark, setWatermarkRaw] = useState<WatermarkConfig>(DEFAULT_WATERMARK)
   const [watermarkImage, setWatermarkImage] = useState<HTMLImageElement | null>(null)
-  const [style, setStyleRaw] = useState<CanvasStyle>(() => boot.persisted.style)
-  const [exportOptions, setExportOptionsRaw] = useState<ExportOptions>(() => boot.persisted.exportOptions)
+  const [style, setStyleRaw] = useState<CanvasStyle>(() => persisted.style)
+  const [exportOptions, setExportOptionsRaw] = useState<ExportOptions>(() => persisted.exportOptions)
   const [notice, setNotice] = useState<string | null>(null)
+
+  // —— 撤销 / 重做栈与 ObjectURL 生命周期托管 ——
+  const ownedUrlsRef = useRef<Set<string>>(new Set())
+  const historyPastRef = useRef<CollageSnapshot[]>([])
+  const historyFutureRef = useRef<CollageSnapshot[]>([])
+  const lastMergeRef = useRef<{ key: string; ts: number }>({ key: '', ts: 0 })
+  const [historyFlags, setHistoryFlags] = useState({ canUndo: false, canRedo: false })
+  const syncHistoryFlags = useCallback(() => {
+    setHistoryFlags({
+      canUndo: historyPastRef.current.length > 0,
+      canRedo: historyFutureRef.current.length > 0,
+    })
+  }, [])
+
+  const stateRef = useRef<CollageSnapshot>({
+    count,
+    layoutIndex,
+    origGrid,
+    photos,
+    transforms,
+    texts,
+    cellBorders,
+    cellSizes,
+    cellTrack,
+    overlays,
+    style,
+  })
+  useEffect(() => {
+    stateRef.current = {
+      count,
+      layoutIndex,
+      origGrid,
+      photos,
+      transforms,
+      texts,
+      cellBorders,
+      cellSizes,
+      cellTrack,
+      overlays,
+      style,
+    }
+  })
+
+  // 组件卸载时统一释放所有 ObjectURL，避免内存泄漏
+  useEffect(() => {
+    const urls = ownedUrlsRef.current
+    return () => {
+      urls.forEach((u) => URL.revokeObjectURL(u))
+      urls.clear()
+    }
+  }, [])
+
+  const pushHistory = useCallback((mergeKey?: string) => {
+    const now = Date.now()
+    if (
+      mergeKey &&
+      lastMergeRef.current.key === mergeKey &&
+      now - lastMergeRef.current.ts < MERGE_WINDOW_MS &&
+      historyPastRef.current.length > 0
+    ) {
+      lastMergeRef.current.ts = now
+      return
+    }
+    lastMergeRef.current = { key: mergeKey ?? '', ts: now }
+    const snap = stateRef.current
+    historyPastRef.current = [...historyPastRef.current.slice(-(MAX_HISTORY - 1)), snap]
+    historyFutureRef.current = []
+    syncHistoryFlags()
+  }, [syncHistoryFlags])
+
+  const applySnapshot = useCallback((snap: CollageSnapshot) => {
+    setCountRaw(snap.count)
+    setLayoutIndexRaw(snap.layoutIndex)
+    setOrigGridRaw(snap.origGrid)
+    setPhotos(snap.photos)
+    setTransforms(snap.transforms)
+    setTexts(snap.texts)
+    setCellBorders(snap.cellBorders)
+    setCellSizes(snap.cellSizes)
+    setCellTrack(snap.cellTrack)
+    setOverlays(snap.overlays)
+    setStyleRaw(snap.style)
+  }, [])
+
+  const undo = useCallback(() => {
+    const past = historyPastRef.current
+    if (past.length === 0) return false
+    const previous = past[past.length - 1]
+    historyPastRef.current = past.slice(0, -1)
+    historyFutureRef.current = [stateRef.current, ...historyFutureRef.current.slice(0, MAX_HISTORY - 1)]
+    lastMergeRef.current = { key: '', ts: 0 }
+    applySnapshot(previous)
+    syncHistoryFlags()
+    return true
+  }, [applySnapshot, syncHistoryFlags])
+
+  const redo = useCallback(() => {
+    const future = historyFutureRef.current
+    if (future.length === 0) return false
+    const next = future[0]
+    historyFutureRef.current = future.slice(1)
+    historyPastRef.current = [...historyPastRef.current.slice(-(MAX_HISTORY - 1)), stateRef.current]
+    lastMergeRef.current = { key: '', ts: 0 }
+    applySnapshot(next)
+    syncHistoryFlags()
+    return true
+  }, [applySnapshot, syncHistoryFlags])
+
+  const { canUndo, canRedo } = historyFlags
 
   const layouts = useMemo(() => getLayoutsForCount(count), [count])
   const layout: GridLayout = layouts[Math.min(layoutIndex, layouts.length - 1)] ?? layouts[0]
-
-  // —— URL 同步：与 /editor?count=2&layout=0 的地址格式保持一致 ——
-  // 原图比例拼图追加 og（开关）/ orr（行）/ orc（列）参数
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const params = new URLSearchParams(window.location.search)
-    params.set('count', String(count))
-    params.set('layout', String(layouts.indexOf(layout)))
-    params.set('og', origGrid.enabled ? '1' : '0')
-    if (origGrid.enabled) {
-      params.set('orr', String(origGrid.rows))
-      params.set('orc', String(origGrid.cols))
-    } else {
-      params.delete('orr')
-      params.delete('orc')
-    }
-    const next = `${window.location.pathname}?${params.toString()}`
-    window.history.replaceState(null, '', next)
-  }, [count, layoutIndex, layouts, layout, origGrid.enabled, origGrid.rows, origGrid.cols])
 
   // —— 设置持久化 ——
   useEffect(() => {
@@ -160,48 +247,53 @@ export function useCollage() {
     }
   }, [style, exportOptions, origGrid])
 
-  const setCount = useCallback((next: number) => {
-    setCellTrack({})
-    setCountRaw((prev) => {
+  const setCount = useCallback(
+    (next: number) => {
       const clamped = Math.min(MAX_COUNT, Math.max(MIN_COUNT, Math.round(next)))
-      if (clamped === prev) return prev
-      // 保持当前布局的序号，超出新布局数量时退回第一个
+      if (clamped === stateRef.current.count) return
+      pushHistory()
+      setCellTrack({})
+      setCountRaw(clamped)
       setLayoutIndexRaw((i) => (i < getLayoutsForCount(clamped).length ? i : 0))
-      return clamped
-    })
-  }, [])
+    },
+    [pushHistory],
+  )
 
-  const setLayoutIndex = useCallback((index: number) => {
-    setCellTrack({})
-    setLayoutIndexRaw(Math.max(0, index))
-  }, [])
+  const setLayoutIndex = useCallback(
+    (index: number) => {
+      const next = Math.max(0, index)
+      if (next === stateRef.current.layoutIndex) return
+      pushHistory()
+      setCellTrack({})
+      setLayoutIndexRaw(next)
+    },
+    [pushHistory],
+  )
 
-  /**
-   * 更新「原图比例拼图」配置。
-   * 原图模式以导入图片数为准（与画布解算一致），而非「图片数量」选择器。
-   * 显式改行数 → 列数自动补足（行 × 列 ≥ 图片数）；显式改列数 → 行数自动补足；
-   * 仅开启（不给行列）→ 按图片数取接近方形的默认排布。
-   */
-  const setOrigGrid = useCallback((patch: Partial<OriginalGridConfig>) => {
-    if (patch.enabled !== undefined) setCellTrack({})
-    setOrigGridRaw((prev) => {
-      const photoCount = photos.length
-      const clamp = (v: number) => Math.min(16, Math.max(1, Math.round(v) || 1))
-      const next = { ...prev, ...patch }
-      next.rows = clamp(next.rows)
-      next.cols = clamp(next.cols)
-      if (patch.enabled && patch.rows == null && patch.cols == null) {
-        next.cols = clamp(Math.ceil(Math.sqrt(photoCount)))
-        next.rows = clamp(Math.ceil(photoCount / next.cols))
+  const setOrigGrid = useCallback(
+    (patch: Partial<OriginalGridConfig>) => {
+      pushHistory()
+      if (patch.enabled !== undefined) setCellTrack({})
+      setOrigGridRaw((prev) => {
+        const photoCount = stateRef.current.photos.length
+        const clamp = (v: number) => Math.min(16, Math.max(1, Math.round(v) || 1))
+        const next = { ...prev, ...patch }
+        next.rows = clamp(next.rows)
+        next.cols = clamp(next.cols)
+        if (patch.enabled && patch.rows == null && patch.cols == null) {
+          next.cols = clamp(Math.ceil(Math.sqrt(Math.max(1, photoCount))))
+          next.rows = clamp(Math.ceil(Math.max(1, photoCount) / next.cols))
+          return next
+        }
+        if (patch.rows != null && photoCount > 0) next.cols = clamp(Math.ceil(photoCount / next.rows))
+        if (patch.cols != null && photoCount > 0) next.rows = clamp(Math.ceil(photoCount / next.cols))
         return next
-      }
-      if (patch.rows != null) next.cols = clamp(Math.ceil(photoCount / next.rows))
-      if (patch.cols != null) next.rows = clamp(Math.ceil(photoCount / next.cols))
-      return next
-    })
-  }, [photos.length])
+      })
+    },
+    [pushHistory],
+  )
 
-  // 原图比例拼图启用时，导入图片数变化后派生自动补足容量（保列补行，不足再补列）
+  // 原图比例拼图启用时，导入图片数变化后派生自动补足容量
   const effectiveOrigGrid = useMemo<OriginalGridConfig>(() => {
     if (!origGrid.enabled || origGrid.rows * origGrid.cols >= photos.length) return origGrid
     let rows = Math.min(16, Math.max(1, Math.ceil(photos.length / Math.max(1, origGrid.cols))))
@@ -211,9 +303,13 @@ export function useCollage() {
     return { ...origGrid, rows, cols }
   }, [origGrid, photos.length])
 
-  const setStyle = useCallback((patch: Partial<CanvasStyle>) => {
-    setStyleRaw((prev) => ({ ...prev, ...patch }))
-  }, [])
+  const setStyle = useCallback(
+    (patch: Partial<CanvasStyle>) => {
+      pushHistory('style')
+      setStyleRaw((prev) => ({ ...prev, ...patch }))
+    },
+    [pushHistory],
+  )
 
   const setExportOptions = useCallback((patch: Partial<ExportOptions>) => {
     setExportOptionsRaw((prev) => ({ ...prev, ...patch }))
@@ -223,78 +319,140 @@ export function useCollage() {
     setWatermarkRaw((prev) => ({ ...prev, ...patch }))
   }, [])
 
-  /** 追加图片；返回真正新增的数量 */
-  const addFiles = useCallback(async (files: File[] | FileList) => {
-    const { photos: loaded, errors } = await loadImageFiles(files)
-    if (loaded.length > 0) {
-      setPhotos((prev) => [...prev, ...loaded])
-    }
-    if (errors.length > 0) setNotice(errors[0])
-    return loaded.length
-  }, [])
-
-  const removePhoto = useCallback((id: string) => {
-    setPhotos((prev) => {
-      const target = prev.find((p) => p.id === id)
-      if (target) disposePhoto(target)
-      return prev.filter((p) => p.id !== id)
-    })
-    setTransforms((prev) => {
-      const next = { ...prev }
-      delete next[id]
-      return next
-    })
-  }, [])
-
-  /** 替换指定位置的图片（位置为空时相当于在该处插入） */
-  const replacePhotoAt = useCallback(async (index: number, file: File) => {
-    const { photos: loaded, errors } = await loadImageFiles([file])
-    if (loaded.length === 0) {
+  /** 追加图片；空画布一次导入 1~16 张时自动适配格子数 */
+  const addFiles = useCallback(
+    async (files: File[] | FileList) => {
+      const { photos: loaded, errors } = await loadImageFiles(files)
+      if (loaded.length > 0) {
+        loaded.forEach((p) => {
+          if (p.url) ownedUrlsRef.current.add(p.url)
+        })
+        const wasEmpty = stateRef.current.photos.length === 0
+        const currentOrig = stateRef.current.origGrid.enabled
+        pushHistory()
+        setPhotos((prev) => [...prev, ...loaded])
+        if (wasEmpty && !currentOrig) {
+          const autoCount = Math.min(MAX_COUNT, Math.max(MIN_COUNT, loaded.length))
+          if (autoCount !== stateRef.current.count) {
+            setCellTrack({})
+            setCountRaw(autoCount)
+            setLayoutIndexRaw(0)
+            setNotice(`已导入 ${loaded.length} 张图，自动切换为 ${autoCount} 图布局`)
+          }
+        }
+      }
       if (errors.length > 0) setNotice(errors[0])
-      return
-    }
-    setPhotos((prev) => {
-      if (index < 0 || index > prev.length) return prev
-      const next = prev.slice()
-      const old = next[index]
-      next[index] = loaded[0]
-      if (old) disposePhoto(old)
-      return next
-    })
-  }, [])
+      return loaded.length
+    },
+    [pushHistory],
+  )
 
-  /** 交换两个格子里的图片（索引越界时自动忽略） */
-  const swapSlots = useCallback((a: number, b: number) => {
-    setPhotos((prev) => {
-      if (a === b || a < 0 || b < 0 || a >= prev.length || b >= prev.length) return prev
-      const next = prev.slice()
-      const tmp = next[a]
-      next[a] = next[b]
-      next[b] = tmp
-      return next
-    })
-  }, [])
+  const removePhoto = useCallback(
+    (id: string) => {
+      pushHistory()
+      setPhotos((prev) => prev.filter((p) => p.id !== id))
+      setTransforms((prev) => {
+        const next = { ...prev }
+        delete next[id]
+        return next
+      })
+    },
+    [pushHistory],
+  )
 
-  const updateTransform = useCallback((id: string, patch: Partial<PhotoTransform>) => {
-    setTransforms((prev) => ({
-      ...prev,
-      [id]: { ...(prev[id] ?? DEFAULT_TRANSFORM), ...patch },
-    }))
-  }, [])
+  /** 替换指定位置的图片 */
+  const replacePhotoAt = useCallback(
+    async (index: number, file: File) => {
+      const { photos: loaded, errors } = await loadImageFiles([file])
+      if (loaded.length === 0) {
+        if (errors.length > 0) setNotice(errors[0])
+        return
+      }
+      loaded.forEach((p) => {
+        if (p.url) ownedUrlsRef.current.add(p.url)
+      })
+      pushHistory()
+      setPhotos((prev) => {
+        if (index < 0 || index > prev.length) return prev
+        const next = prev.slice()
+        next[index] = loaded[0]
+        return next
+      })
+    },
+    [pushHistory],
+  )
 
-  const resetTransform = useCallback((id: string) => {
-    setTransforms((prev) => {
-      const next = { ...prev }
-      delete next[id]
-      return next
-    })
-  }, [])
+  /** 交换两个格子里的图片 */
+  const swapSlots = useCallback(
+    (a: number, b: number) => {
+      if (a === b || a < 0 || b < 0 || a >= stateRef.current.photos.length || b >= stateRef.current.photos.length) return
+      pushHistory()
+      setPhotos((prev) => {
+        if (a === b || a < 0 || b < 0 || a >= prev.length || b >= prev.length) return prev
+        const next = prev.slice()
+        const tmp = next[a]
+        next[a] = next[b]
+        next[b] = tmp
+        return next
+      })
+    },
+    [pushHistory],
+  )
+
+  /** 拖拽排序：将 fromIndex 插入到 toIndex */
+  const reorderPhotos = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      if (
+        fromIndex === toIndex ||
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= stateRef.current.photos.length ||
+        toIndex >= stateRef.current.photos.length
+      ) {
+        return
+      }
+      pushHistory()
+      setPhotos((prev) => {
+        const next = prev.slice()
+        const [moved] = next.splice(fromIndex, 1)
+        next.splice(toIndex, 0, moved)
+        return next
+      })
+    },
+    [pushHistory],
+  )
+
+  const updateTransform = useCallback(
+    (id: string, patch: Partial<PhotoTransform>) => {
+      pushHistory(`transform:${id}`)
+      setTransforms((prev) => ({
+        ...prev,
+        [id]: { ...(prev[id] ?? DEFAULT_TRANSFORM), ...patch },
+      }))
+    },
+    [pushHistory],
+  )
+
+  const resetTransform = useCallback(
+    (id: string) => {
+      pushHistory()
+      setTransforms((prev) => {
+        const next = { ...prev }
+        delete next[id]
+        return next
+      })
+    },
+    [pushHistory],
+  )
 
   const clearAll = useCallback(() => {
-    setPhotos((prev) => {
-      prev.forEach(disposePhoto)
-      return []
-    })
+    ownedUrlsRef.current.forEach((u) => URL.revokeObjectURL(u))
+    ownedUrlsRef.current.clear()
+    historyPastRef.current = []
+    historyFutureRef.current = []
+    lastMergeRef.current = { key: '', ts: 0 }
+    syncHistoryFlags()
+    setPhotos([])
     setTransforms({})
     setTexts([])
     setCellBorders({})
@@ -303,118 +461,174 @@ export function useCollage() {
     setOverlays([])
     setWatermarkRaw(DEFAULT_WATERMARK)
     setWatermarkImage(null)
-  }, [])
+  }, [syncHistoryFlags])
 
   // —— 文字图层 ——
   const textSeedRef = useRef(0)
-  const addText = useCallback((partial?: Partial<TextItem>): TextItem => {
-    textSeedRef.current += 1
-    const id = `t${Date.now().toString(36)}${textSeedRef.current.toString(36)}`
-    const item: TextItem = {
-      id,
-      content: partial?.content ?? '',
-      fontFamily: partial?.fontFamily ?? DEFAULT_TEXT.fontFamily,
-      fontSize: partial?.fontSize ?? DEFAULT_TEXT.fontSize,
-      color: partial?.color ?? DEFAULT_TEXT.color,
-      bold: partial?.bold ?? false,
-      italic: partial?.italic ?? false,
-      rotation: partial?.rotation ?? 0,
-      lineHeight: partial?.lineHeight ?? DEFAULT_TEXT.lineHeight,
-      letterSpacing: partial?.letterSpacing ?? DEFAULT_TEXT.letterSpacing,
-      align: partial?.align ?? DEFAULT_TEXT.align,
-      underline: partial?.underline ?? DEFAULT_TEXT.underline,
-      strokeColor: partial?.strokeColor ?? DEFAULT_TEXT.strokeColor,
-      strokeWidth: partial?.strokeWidth ?? DEFAULT_TEXT.strokeWidth,
-      shadowColor: partial?.shadowColor ?? DEFAULT_TEXT.shadowColor,
-      shadowBlur: partial?.shadowBlur ?? DEFAULT_TEXT.shadowBlur,
-      shadowOffsetX: partial?.shadowOffsetX ?? DEFAULT_TEXT.shadowOffsetX,
-      shadowOffsetY: partial?.shadowOffsetY ?? DEFAULT_TEXT.shadowOffsetY,
-      opacity: partial?.opacity ?? DEFAULT_TEXT.opacity,
-      x: partial?.x ?? 0.5,
-      y: partial?.y ?? 0.5,
-    }
-    setTexts((prev) => [...prev, item])
-    return item
-  }, [])
+  const addText = useCallback(
+    (partial?: Partial<TextItem>): TextItem => {
+      pushHistory()
+      textSeedRef.current += 1
+      const id = `t${Date.now().toString(36)}${textSeedRef.current.toString(36)}`
+      const item: TextItem = {
+        id,
+        content: partial?.content ?? '',
+        fontFamily: partial?.fontFamily ?? DEFAULT_TEXT.fontFamily,
+        fontSize: partial?.fontSize ?? DEFAULT_TEXT.fontSize,
+        color: partial?.color ?? DEFAULT_TEXT.color,
+        bold: partial?.bold ?? false,
+        italic: partial?.italic ?? false,
+        rotation: partial?.rotation ?? 0,
+        lineHeight: partial?.lineHeight ?? DEFAULT_TEXT.lineHeight,
+        letterSpacing: partial?.letterSpacing ?? DEFAULT_TEXT.letterSpacing,
+        align: partial?.align ?? DEFAULT_TEXT.align,
+        underline: partial?.underline ?? DEFAULT_TEXT.underline,
+        strokeColor: partial?.strokeColor ?? DEFAULT_TEXT.strokeColor,
+        strokeWidth: partial?.strokeWidth ?? DEFAULT_TEXT.strokeWidth,
+        shadowColor: partial?.shadowColor ?? DEFAULT_TEXT.shadowColor,
+        shadowBlur: partial?.shadowBlur ?? DEFAULT_TEXT.shadowBlur,
+        shadowOffsetX: partial?.shadowOffsetX ?? DEFAULT_TEXT.shadowOffsetX,
+        shadowOffsetY: partial?.shadowOffsetY ?? DEFAULT_TEXT.shadowOffsetY,
+        opacity: partial?.opacity ?? DEFAULT_TEXT.opacity,
+        bgColor: partial?.bgColor ?? DEFAULT_TEXT.bgColor,
+        bgPadding: partial?.bgPadding ?? DEFAULT_TEXT.bgPadding,
+        bgRadius: partial?.bgRadius ?? DEFAULT_TEXT.bgRadius,
+        scaleX: partial?.scaleX,
+        scaleY: partial?.scaleY,
+        skewX: partial?.skewX,
+        x: partial?.x ?? 0.5,
+        y: partial?.y ?? 0.5,
+      }
+      setTexts((prev) => [...prev, item])
+      return item
+    },
+    [pushHistory],
+  )
 
-  const updateText = useCallback((id: string, patch: Partial<TextItem>) => {
-    setTexts((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)))
-  }, [])
+  const duplicateText = useCallback(
+    (id: string): TextItem | null => {
+      const origin = stateRef.current.texts.find((item) => item.id === id)
+      if (!origin) return null
+      return addText({
+        ...origin,
+        x: Math.min(0.92, origin.x + 0.04),
+        y: Math.min(0.92, origin.y + 0.04),
+      })
+    },
+    [addText],
+  )
 
-  const removeText = useCallback((id: string) => {
-    setTexts((prev) => prev.filter((item) => item.id !== id))
-  }, [])
+  const updateText = useCallback(
+    (id: string, patch: Partial<TextItem>) => {
+      pushHistory(`text:${id}`)
+      setTexts((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)))
+    },
+    [pushHistory],
+  )
+
+  const removeText = useCallback(
+    (id: string) => {
+      pushHistory()
+      setTexts((prev) => prev.filter((item) => item.id !== id))
+    },
+    [pushHistory],
+  )
 
   // —— 单格边框 ——
-  const updateCellBorder = useCallback((cellName: string, patch: Partial<CellBorder>) => {
-    setCellBorders((prev) => ({
-      ...prev,
-      [cellName]: { ...(prev[cellName] ?? { width: 0, color: '#000000', direction: 'center', pattern: 'solid' }), ...patch },
-    }))
-  }, [])
+  const updateCellBorder = useCallback(
+    (cellName: string, patch: Partial<CellBorder>) => {
+      pushHistory(`border:${cellName}`)
+      setCellBorders((prev) => ({
+        ...prev,
+        [cellName]: { ...(prev[cellName] ?? { width: 0, color: '#000000', direction: 'center', pattern: 'solid' }), ...patch },
+      }))
+    },
+    [pushHistory],
+  )
 
   // —— 单格大小 ——
-  const updateCellSize = useCallback((cellName: string, patch: Partial<CellSizeScale>) => {
-    setCellSizes((prev) => ({
-      ...prev,
-      [cellName]: { ...(prev[cellName] ?? { w: 1, h: 1 }), ...patch },
-    }))
-  }, [])
+  const updateCellSize = useCallback(
+    (cellName: string, patch: Partial<CellSizeScale>) => {
+      pushHistory(`cellSize:${cellName}`)
+      setCellSizes((prev) => ({
+        ...prev,
+        [cellName]: { ...(prev[cellName] ?? { w: 1, h: 1 }), ...patch },
+      }))
+    },
+    [pushHistory],
+  )
 
   // —— 自适应框体调整 ——
-  /** 把指定格子的自适应权重 ×factor（factor>1 放大、<1 缩小）；收敛回 1 时移除记录 */
-  const resizeCell = useCallback((cellName: string, factor: number) => {
-    setCellTrack((prev) => {
-      const cur = prev[cellName] ?? { w: 1, h: 1 }
-      const clamp = (v: number) => Math.min(3, Math.max(1 / 3, v))
-      const nw = clamp(cur.w * factor)
-      const nh = clamp(cur.h * factor)
-      const next = { ...prev }
-      if (Math.abs(nw - 1) <= 1e-6 && Math.abs(nh - 1) <= 1e-6) delete next[cellName]
-      else next[cellName] = { w: nw, h: nh }
-      return next
-    })
-  }, [])
+  const resizeCell = useCallback(
+    (cellName: string, factor: number) => {
+      pushHistory()
+      setCellTrack((prev) => {
+        const cur = prev[cellName] ?? { w: 1, h: 1 }
+        const clamp = (v: number) => Math.min(3, Math.max(1 / 3, v))
+        const nw = clamp(cur.w * factor)
+        const nh = clamp(cur.h * factor)
+        const next = { ...prev }
+        if (Math.abs(nw - 1) <= 1e-6 && Math.abs(nh - 1) <= 1e-6) delete next[cellName]
+        else next[cellName] = { w: nw, h: nh }
+        return next
+      })
+    },
+    [pushHistory],
+  )
 
-  const resetCellTrack = useCallback((cellName: string) => {
-    setCellTrack((prev) => {
-      const next = { ...prev }
-      delete next[cellName]
-      return next
-    })
-  }, [])
+  const resetCellTrack = useCallback(
+    (cellName: string) => {
+      pushHistory()
+      setCellTrack((prev) => {
+        const next = { ...prev }
+        delete next[cellName]
+        return next
+      })
+    },
+    [pushHistory],
+  )
 
-  /** 直接设定某格的框体权重（「单框调整」滑条的绝对取值）；w/h 都回到 1 时移除记录 */
-  const setCellTrackScale = useCallback((cellName: string, scale: CellSizeScale) => {
-    setCellTrack((prev) => {
-      const clampTrack = (v: number) => Math.min(3, Math.max(1 / 3, v))
-      const w = clampTrack(scale.w)
-      const h = clampTrack(scale.h)
-      const next = { ...prev }
-      if (Math.abs(w - 1) <= 1e-6 && Math.abs(h - 1) <= 1e-6) delete next[cellName]
-      else next[cellName] = { w, h }
-      return next
-    })
-  }, [])
+  const setCellTrackScale = useCallback(
+    (cellName: string, scale: CellSizeScale) => {
+      pushHistory(`track:${cellName}`)
+      setCellTrack((prev) => {
+        const clampTrack = (v: number) => Math.min(3, Math.max(1 / 3, v))
+        const w = clampTrack(scale.w)
+        const h = clampTrack(scale.h)
+        const next = { ...prev }
+        if (Math.abs(w - 1) <= 1e-6 && Math.abs(h - 1) <= 1e-6) delete next[cellName]
+        else next[cellName] = { w, h }
+        return next
+      })
+    },
+    [pushHistory],
+  )
 
   // —— 浮层素材 ——
-  const addOverlay = useCallback((overlay: AssetOverlay) => {
-    setOverlays((prev) => [...prev, overlay])
-  }, [])
+  const addOverlay = useCallback(
+    (overlay: AssetOverlay) => {
+      pushHistory()
+      setOverlays((prev) => [...prev, overlay])
+    },
+    [pushHistory],
+  )
 
-  const updateOverlay = useCallback((id: string, patch: Partial<AssetOverlay>) => {
-    setOverlays((prev) => prev.map((o) => (o.id === id ? { ...o, ...patch } : o)))
-  }, [])
+  const updateOverlay = useCallback(
+    (id: string, patch: Partial<AssetOverlay>) => {
+      pushHistory(`overlay:${id}`)
+      setOverlays((prev) => prev.map((o) => (o.id === id ? { ...o, ...patch } : o)))
+    },
+    [pushHistory],
+  )
 
-  const removeOverlay = useCallback((id: string) => {
-    setOverlays((prev) => prev.filter((o) => o.id !== id))
-  }, [])
+  const removeOverlay = useCallback(
+    (id: string) => {
+      pushHistory()
+      setOverlays((prev) => prev.filter((o) => o.id !== id))
+    },
+    [pushHistory],
+  )
 
-  /**
-   * 原图比例拼图解算：开启且有图片时非空。
-   * 格子矩形在设计像素下预解算（内容区相对坐标），预览与导出共用同一份结果。
-   * 画布比例「自动」时画布随内容；固定 / 自定义比例时网格整体等比缩放居中（不裁切）。
-   */
   const origSolution = useMemo(() => {
     if (!effectiveOrigGrid.enabled || photos.length === 0) return null
     const eff = effectiveStyle(style)
@@ -426,7 +640,6 @@ export function useCollage() {
       contentWidth,
       eff.gap,
     )
-    // 画布比例用户可自选：非「自动」时求出目标内容区设计高度，网格适配居中
     let targetContentH: number | null = null
     if (style.ratio === 'custom') {
       const w = Math.max(1, style.customWidth || 1600)
@@ -438,9 +651,7 @@ export function useCollage() {
     return fitOriginalGrid(sol, targetContentH)
   }, [effectiveOrigGrid.enabled, effectiveOrigGrid.rows, effectiveOrigGrid.cols, photos, style])
 
-  /** 与格子顺序对齐的槽位（不足为 null） */
   const slots = useMemo<(PhotoItem | null)[]>(() => {
-    // 原图比例拼图：格子名 g1..gN 行优先，与 photos 顺序一一对应
     if (origSolution) return origSolution.names.map((_, index) => photos[index] ?? null)
     const names: string[] = []
     for (const row of layout.areas) {
@@ -451,14 +662,25 @@ export function useCollage() {
     return names.map((_, index) => photos[index] ?? null)
   }, [origSolution, layout, photos])
 
-  /** 自适应框体调整后的有效布局：把单格权重烘焙进 gridTemplate 轨道 */
   const effectiveLayout: GridLayout = useMemo(
     () => applyTrackScale(layout, cellTrack),
     [layout, cellTrack],
   )
 
   const scene: CollageScene = useMemo(
-    () => ({ layout: effectiveLayout, slots, transforms, style, originalGrid: origSolution, texts, cellBorders, cellSizes, overlays, watermark, watermarkImage }),
+    () => ({
+      layout: effectiveLayout,
+      slots,
+      transforms,
+      style,
+      originalGrid: origSolution,
+      texts,
+      cellBorders,
+      cellSizes,
+      overlays,
+      watermark,
+      watermarkImage,
+    }),
     [effectiveLayout, slots, transforms, style, origSolution, texts, cellBorders, cellSizes, overlays, watermark, watermarkImage],
   )
 
@@ -488,6 +710,7 @@ export function useCollage() {
     removePhoto,
     replacePhotoAt,
     swapSlots,
+    reorderPhotos,
     // 变换
     transforms,
     updateTransform,
@@ -495,6 +718,7 @@ export function useCollage() {
     // 文字图层
     texts,
     addText,
+    duplicateText,
     updateText,
     removeText,
     // 单格边框
@@ -524,6 +748,11 @@ export function useCollage() {
     exportOptions,
     setExportOptions,
     scene,
+    // 撤销 / 重做
+    canUndo,
+    canRedo,
+    undo,
+    redo,
     // 其它
     clearAll,
     notice,

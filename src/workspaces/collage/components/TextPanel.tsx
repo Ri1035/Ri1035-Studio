@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { Copy, Plus, Trash2 } from 'lucide-react'
 import { Field, Slider, Segmented, Switch } from './ui/Controls'
 import { useI18n } from '../i18n'
 import type { TextItem } from '../../../engines/collage/types'
@@ -9,6 +9,7 @@ import { detectFonts, queryLocalFonts, supportsLocalFontAccess, type FontInfo } 
 export interface TextStore {
   texts: TextItem[]
   addText: (partial?: Partial<TextItem>) => TextItem
+  duplicateText?: (id: string) => TextItem | null
   updateText: (id: string, patch: Partial<TextItem>) => void
   removeText: (id: string) => void
 }
@@ -19,11 +20,12 @@ interface Props {
   onSelectText: (id: string | null) => void
 }
 
-const PRESET_TEXT_COLORS = ['#111827', '#ffffff', '#2563eb', '#dc2626', '#16a34a', '#f59e0b', '#db2777']
+const PRESET_TEXT_COLORS = ['#111827', '#ffffff', '#2192eb', '#ff7b95', '#16a34a', '#f59e0b', '#db2777']
+const PRESET_TEXT_BG_COLORS = ['#111827', '#ffffff', '#2192eb', '#ff7b95', '#b1e0f6', '#fac1d7', '#fef3c7']
 
 export function TextPanel({ store, selectedTextId, onSelectText }: Props) {
   const { t } = useI18n()
-  const { texts, addText, updateText, removeText } = store
+  const { texts, addText, duplicateText, updateText, removeText } = store
   const [fonts, setFonts] = useState<FontInfo[] | null>(null)
   const [fontError, setFontError] = useState(false)
   const [fontNotice, setFontNotice] = useState<string | null>(null)
@@ -272,6 +274,55 @@ export function TextPanel({ store, selectedTextId, onSelectText }: Props) {
 
           <div className="divider" />
 
+          {/* 胶囊底色标签 */}
+          <Switch
+            checked={Boolean(selected.bgColor)}
+            label={t('textBg')}
+            onChange={(on) =>
+              updateText(selected.id, {
+                bgColor: on ? (selected.color === '#ffffff' ? '#111827' : '#ffffff') : '',
+                bgPadding: selected.bgPadding ?? 14,
+                bgRadius: selected.bgRadius ?? 14,
+              })
+            }
+          />
+          {selected.bgColor && (
+            <>
+              <Field label={t('textBgColor')}>
+                <div className="color-row">
+                  <input
+                    className="swatch"
+                    type="color"
+                    value={selected.bgColor}
+                    onChange={(e) => updateText(selected.id, { bgColor: e.target.value })}
+                    aria-label={t('textBgColor')}
+                  />
+                  <div className="preset-colors" style={{ marginTop: 0 }}>
+                    {PRESET_TEXT_BG_COLORS.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        className={`preset-color${selected.bgColor === c ? ' is-active' : ''}`}
+                        style={{ background: c }}
+                        onClick={() => updateText(selected.id, { bgColor: c })}
+                        title={c}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </Field>
+              <Field label={t('textBgRadius')} value={`${selected.bgRadius ?? 14}px`}>
+                <Slider
+                  value={selected.bgRadius ?? 14}
+                  min={0}
+                  max={60}
+                  step={2}
+                  onChange={(bgRadius) => updateText(selected.id, { bgRadius })}
+                />
+              </Field>
+            </>
+          )}
+
           {/* 描边 */}
           <Switch
             checked={(selected.strokeWidth ?? 0) > 0}
@@ -417,17 +468,32 @@ export function TextPanel({ store, selectedTextId, onSelectText }: Props) {
             </div>
           </div>
 
-          <button
-            type="button"
-            className="btn btn-danger"
-            onClick={() => {
-              removeText(selected.id)
-              onSelectText(null)
-            }}
-          >
-            <Trash2 size={15} />
-            {t('textDelete')}
-          </button>
+          <div className="text-toggle-row">
+            {duplicateText && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  const cloned = duplicateText(selected.id)
+                  if (cloned) onSelectText(cloned.id)
+                }}
+              >
+                <Copy size={14} />
+                {t('textDuplicate')}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                removeText(selected.id)
+                onSelectText(null)
+              }}
+            >
+              <Trash2 size={15} />
+              {t('textDelete')}
+            </button>
+          </div>
         </>
       )}
 

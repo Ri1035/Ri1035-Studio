@@ -1,25 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  Copy,
   Download,
   LayoutGrid,
   Library,
   Loader2,
+  Redo2,
   RotateCcw,
   Rows3,
   SlidersHorizontal,
   Type,
+  Undo2,
   UploadCloud,
 } from 'lucide-react'
 import { HandoffMenu } from '../../design-system/HandoffMenu'
 import {
   buildFilename,
+  copyBlobToClipboard,
   downloadBlob,
   FORMAT_LABEL,
   renderToBlob,
   supportsWebp,
 } from '../../engines/collage/lib/export'
 import { ACCEPT_ATTR } from '../../engines/collage/lib/image'
-import { exportLongImage } from '../../engines/collage/lib/longCollage'
+import { exportLongImage, layoutLong, LONG_SLICE_HEIGHT, zipLongParts } from '../../engines/collage/lib/longCollage'
 import { computeExportSize } from '../../engines/collage/lib/render'
 import type { ExportFormat } from '../../engines/collage/types'
 import { useStudioTransfer } from '../../shared/transferStore'
@@ -28,7 +32,7 @@ import { AssetPanel } from './components/AssetPanel'
 import { CollageStage } from './components/CollageStage'
 import { ExportPanel } from './components/ExportPanel'
 import { LayoutPanel } from './components/LayoutPanel'
-import { LongCollagePanel } from './components/LongCollagePanel'
+import { LongCollagePanel, type LongSubTab } from './components/LongCollagePanel'
 import { LongStage } from './components/LongStage'
 import { PhotoTray } from './components/PhotoTray'
 import { StylePanel } from './components/StylePanel'
@@ -42,6 +46,12 @@ import './collage.css'
 
 type Tab = 'long' | 'layout' | 'style' | 'text' | 'assets'
 
+function isEditableEl(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null
+  if (!el) return false
+  return /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable
+}
+
 export default function CollageWorkspace() {
   const { t } = useI18n()
   const store = useCollage()
@@ -49,13 +59,13 @@ export default function CollageWorkspace() {
   const longStore = useLongCollage()
 
   const [tab, setTab] = useState<Tab>('layout')
+  const [longSubTab, setLongSubTab] = useState<LongSubTab>('images')
   const [busy, setBusy] = useState(false)
+  const [copying, setCopying] = useState(false)
   const [longBusy, setLongBusy] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
-  const [lastResult, setLastResult] = useState<{ size: number; width: number; height: number } | null>(
-    null,
-  )
-  const [longResult, setLongResult] = useState<{ size: number; width: number; height: number } | null>(
+  const [lastResult, setLastResult] = useState<{ size: number; width: number; height: number } | null>(null)
+  const [longResult, setLongResult] = useState<{ size: number; width: number; height: number; parts?: number } | null>(
     null,
   )
   const [selectedTextId, setSelectedTextId] = useState<string | null>(null)
@@ -70,21 +80,71 @@ export default function CollageWorkspace() {
     toastTimer.current = window.setTimeout(() => setToast(null), 3200)
   }, [])
 
+  // 跨工坊内存导入：根据当前所处模式导入到对应工作区（长拼图或网格拼图）
   const { addFiles: addCollageFiles, notice: storeNotice, setNotice: setStoreNotice } = store
+  const { addFiles: addLongFiles, notice: longNotice, setNotice: setLongNotice } = longStore
   const pendingCollage = useStudioTransfer((s) => s.pending.collage)
   const consumeTransfer = useStudioTransfer((s) => s.consume)
   useEffect(() => {
     if (!pendingCollage) return
     const incoming = consumeTransfer('collage')
-    if (incoming?.files.length) void addCollageFiles(incoming.files)
-  }, [pendingCollage, consumeTransfer, addCollageFiles])
+    if (incoming?.files.length) {
+      if (tab === 'long') {
+        void addLongFiles(incoming.files)
+      } else {
+        void addCollageFiles(incoming.files)
+      }
+    }
+  }, [pendingCollage, consumeTransfer, addCollageFiles, addLongFiles, tab])
 
   useEffect(() => {
     if (!storeNotice) return
     const timer = window.setTimeout(() => setStoreNotice(null), 3200)
     return () => window.clearTimeout(timer)
   }, [storeNotice, setStoreNotice])
-  const visibleToast = toast ?? storeNotice
+
+  useEffect(() => {
+    if (!longNotice) return
+    const timer = window.setTimeout(() => setLongNotice(null), 3200)
+    return () => window.clearTimeout(timer)
+  }, [longNotice, setLongNotice])
+
+  const visibleToast = toast ?? (tab === 'long' ? longNotice : storeNotice)
+
+  // 全局撤销 / 重做快捷键：Ctrl/Cmd+Z、Ctrl/Cmd+Shift+Z、Ctrl/Cmd+Y
+  const isLong = tab === 'long'
+  const activeCanUndo = isLong ? longStore.canUndo : store.canUndo
+  const activeCanRedo = isLong ? longStore.canRedo : store.canRedo
+  const handleUndo = useCallback(() => {
+    const ok = isLong ? longStore.undo() : store.undo()
+    if (ok) showToast('已撤销上一步')
+  }, [isLong, longStore, store, showToast])
+  const handleRedo = useCallback(() => {
+    const ok = isLong ? longStore.redo() : store.redo()
+    if (ok) showToast('已重做')
+  }, [isLong, longStore, store, showToast])
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isEditableEl(e.target)) return
+      const mod = e.ctrlKey || e.metaKey
+      if (!mod) return
+      const key = e.key.toLowerCase()
+      if (key === 'z' && !e.shiftKey) {
+        if (activeCanUndo) {
+          e.preventDefault()
+          handleUndo()
+        }
+      } else if ((key === 'z' && e.shiftKey) || key === 'y') {
+        if (activeCanRedo) {
+          e.preventDefault()
+          handleRedo()
+        }
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [activeCanUndo, activeCanRedo, handleUndo, handleRedo])
 
   const openPicker = useCallback((replaceIndex?: number) => {
     replaceIndexRef.current = replaceIndex ?? null
@@ -128,6 +188,7 @@ export default function CollageWorkspace() {
 
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
+      if (isEditableEl(e.target)) return
       const items = e.clipboardData?.files
       if (items && items.length > 0) {
         e.preventDefault()
@@ -157,6 +218,20 @@ export default function CollageWorkspace() {
     }
   }, [store, showToast, t])
 
+  const handleCopyGrid = useCallback(async () => {
+    if (store.filledCount === 0) return
+    setCopying(true)
+    try {
+      const result = await renderToBlob(store.scene, { ...store.exportOptions, format: 'png' })
+      await copyBlobToClipboard(result.blob)
+      showToast(t('copiedImage'))
+    } catch (error) {
+      showToast(`${t('copyFailed')}：${error instanceof Error ? error.message : ''}`)
+    } finally {
+      setCopying(false)
+    }
+  }, [store, showToast, t])
+
   const getGridHandoffFiles = useCallback(async () => {
     if (store.filledCount === 0) return []
     const options = { ...store.exportOptions, format: 'png' as ExportFormat }
@@ -179,15 +254,24 @@ export default function CollageWorkspace() {
       const pad = (n: number) => String(n).padStart(2, '0')
       const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`
       const ext = options.format === 'jpeg' ? 'jpg' : options.format
-      parts.forEach((part) => {
-        const suffix = parts.length > 1 ? `_p${part.part}of${part.total}` : ''
-        downloadBlob(part.blob, `ri1035-long-${part.width}w-${stamp}${suffix}.${ext}`)
-      })
+      const baseName = `ri1035-long-${options.width}-${stamp}`
+
+      if (parts.length > 1 && options.zipSlices) {
+        const zipBlob = await zipLongParts(parts, baseName, ext)
+        downloadBlob(zipBlob, `${baseName}_${parts.length}slices.zip`)
+        showToast(`已将 ${parts.length} 段切片打包为 ZIP 下载`)
+      } else {
+        parts.forEach((part) => {
+          const suffix = parts.length > 1 ? `_p${part.part}of${part.total}` : ''
+          downloadBlob(part.blob, `${baseName}${suffix}.${ext}`)
+        })
+      }
       const first = parts[0]
       setLongResult({
         size: parts.reduce((sum, p) => sum + p.blob.size, 0),
         width: first.width,
         height: first.height,
+        parts: parts.length,
       })
     } catch (error) {
       showToast(`${t('exportFailed')}：${error instanceof Error ? error.message : ''}`)
@@ -196,13 +280,55 @@ export default function CollageWorkspace() {
     }
   }, [longStore, showToast, t])
 
+  const handleCopyLong = useCallback(async () => {
+    if (longStore.photos.length === 0) return
+    setCopying(true)
+    try {
+      const parts = await exportLongImage(longStore.scene, {
+        ...longStore.exportState,
+        format: 'png',
+        slice: false,
+      })
+      if (parts[0]) {
+        await copyBlobToClipboard(parts[0].blob)
+        showToast(t('copiedImage'))
+      }
+    } catch (error) {
+      showToast(`${t('copyFailed')}：${error instanceof Error ? error.message : ''}`)
+    } finally {
+      setCopying(false)
+    }
+  }, [longStore, showToast, t])
+
+  const getLongHandoffFiles = useCallback(async () => {
+    if (longStore.photos.length === 0) return []
+    const parts = await exportLongImage(longStore.scene, {
+      ...longStore.exportState,
+      format: 'png',
+      slice: false,
+    })
+    return parts.map(
+      (part, idx) =>
+        new File([part.blob], `ri1035-long-${part.width}x${part.height}${parts.length > 1 ? `-p${idx + 1}` : ''}.png`, {
+          type: 'image/png',
+        }),
+    )
+  }, [longStore])
+
   const handleReset = useCallback(() => {
+    const hasContent =
+      store.photos.length > 0 ||
+      store.texts.length > 0 ||
+      store.overlays.length > 0 ||
+      longStore.photos.length > 0 ||
+      longStore.texts.length > 0
+    if (hasContent && !window.confirm(t('resetConfirm'))) return
     store.clearAll()
     longStore.clearAll()
     setLastResult(null)
     setLongResult(null)
     setSelectedTextId(null)
-  }, [store, longStore])
+  }, [store, longStore, t])
 
   const tabs: { key: Tab; label: string; icon: typeof LayoutGrid }[] = [
     { key: 'layout', label: t('tabLayout'), icon: LayoutGrid },
@@ -249,6 +375,13 @@ export default function CollageWorkspace() {
   )
 
   const exportSize = computeExportSize(store.scene, store.exportOptions)
+  const longExportLayout = layoutLong(longStore.photos, longStore.style, longStore.exportState.width)
+  const longMainAxis =
+    longStore.style.direction === 'horizontal' ? longExportLayout.width : longExportLayout.height
+  const longSliceCount =
+    longStore.exportState.slice && longStore.photos.length > 0
+      ? Math.max(1, Math.ceil(longMainAxis / Math.max(1, longStore.exportState.segment ?? LONG_SLICE_HEIGHT)))
+      : 1
 
   return (
     <div className="ws-collage collage-scope">
@@ -257,16 +390,38 @@ export default function CollageWorkspace() {
           <aside className="sidebar">
             <div className="collage-sidebar-head">
               <span className="collage-sidebar-title">拼图工坊 · 1~16 图 / 长拼图</span>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                style={{ height: 28, padding: '0 8px', fontSize: 12 }}
-                onClick={handleReset}
-                title={t('newProject')}
-              >
-                <RotateCcw size={13} />
-                {t('newProject')}
-              </button>
+              <div className="collage-head-actions">
+                <button
+                  type="button"
+                  className="btn btn-ghost collage-head-icon-btn"
+                  disabled={!activeCanUndo}
+                  onClick={handleUndo}
+                  title={t('undo')}
+                  aria-label={t('undo')}
+                >
+                  <Undo2 size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost collage-head-icon-btn"
+                  disabled={!activeCanRedo}
+                  onClick={handleRedo}
+                  title={t('redo')}
+                  aria-label={t('redo')}
+                >
+                  <Redo2 size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  style={{ height: 28, padding: '0 8px', fontSize: 12 }}
+                  onClick={handleReset}
+                  title={t('newProject')}
+                >
+                  <RotateCcw size={13} />
+                  {t('newProject')}
+                </button>
+              </div>
             </div>
 
             <nav className="sidebar-tabs">
@@ -302,11 +457,11 @@ export default function CollageWorkspace() {
                 <LongCollagePanel
                   store={longStore}
                   assetStore={assetStore}
+                  subTab={longSubTab}
+                  onSubTabChange={setLongSubTab}
                   selectedTextId={selectedTextId}
                   onSelectText={setSelectedTextId}
-                  busy={longBusy}
                   lastResult={longResult}
-                  onExport={handleLongExport}
                 />
               )}
               {tab === 'layout' && <LayoutPanel store={store} />}
@@ -315,12 +470,7 @@ export default function CollageWorkspace() {
                   <StylePanel store={store} />
                   <div className="divider" />
                   <div className="section-title">{t('tabExport')}</div>
-                  <ExportPanel
-                    store={store}
-                    busy={busy}
-                    lastResult={lastResult}
-                    onExport={handleExport}
-                  />
+                  <ExportPanel store={store} lastResult={lastResult} />
                 </>
               )}
               {tab === 'text' && (
@@ -344,7 +494,7 @@ export default function CollageWorkspace() {
               )}
             </div>
 
-            {tab !== 'long' && (
+            {tab !== 'long' ? (
               <div className="collage-sidebar-footer">
                 <div className="collage-export-meta">
                   <span className="collage-export-dim">
@@ -363,7 +513,7 @@ export default function CollageWorkspace() {
                     ))}
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <div className="collage-footer-actions">
                   <button
                     type="button"
                     className="btn btn-primary btn-lg"
@@ -378,6 +528,16 @@ export default function CollageWorkspace() {
                         ? '请先添加图片'
                         : `导出拼图 (${store.filledCount}/${store.slots.length})`}
                   </button>
+                  <button
+                    type="button"
+                    className="btn btn-icon collage-copy-btn"
+                    disabled={copying || busy || store.filledCount === 0}
+                    onClick={() => void handleCopyGrid()}
+                    title={t('copyImage')}
+                    aria-label={t('copyImage')}
+                  >
+                    {copying ? <Loader2 size={14} className="spin" /> : <Copy size={14} />}
+                  </button>
                   {store.filledCount > 0 && (
                     <HandoffMenu
                       kind="raster"
@@ -391,6 +551,67 @@ export default function CollageWorkspace() {
                   )}
                 </div>
               </div>
+            ) : (
+              <div className="collage-sidebar-footer">
+                <div className="collage-export-meta">
+                  <span className="collage-export-dim">
+                    {longStore.photos.length > 0
+                      ? `${longExportLayout.width} × ${longExportLayout.height} px${longSliceCount > 1 ? ` · ${longSliceCount} 段` : ''}`
+                      : '长拼图待添加图片'}
+                  </span>
+                  <div className="collage-format-pills" role="group" aria-label={t('exportFormat')}>
+                    {(['png', 'jpeg', 'webp'] as ExportFormat[]).map((fmt) => (
+                      <button
+                        key={fmt}
+                        type="button"
+                        className={`collage-fmt-pill${longStore.exportState.format === fmt ? ' is-active' : ''}`}
+                        onClick={() => longStore.setExportState({ format: fmt })}
+                      >
+                        {FORMAT_LABEL[fmt]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="collage-footer-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-lg"
+                    style={{ flex: 1 }}
+                    disabled={longBusy || longStore.photos.length === 0}
+                    onClick={() => void handleLongExport()}
+                  >
+                    {longBusy ? <Loader2 size={15} className="spin" /> : <Download size={15} />}
+                    {longBusy
+                      ? t('downloading')
+                      : longStore.photos.length === 0
+                        ? '请先上传图片'
+                        : longSliceCount > 1 && longStore.exportState.zipSlices
+                          ? `打包 ZIP (${longSliceCount} 段)`
+                          : `导出长图 (${longStore.photos.length} 张)`}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-icon collage-copy-btn"
+                    disabled={copying || longBusy || longStore.photos.length === 0}
+                    onClick={() => void handleCopyLong()}
+                    title={t('copyImage')}
+                    aria-label={t('copyImage')}
+                  >
+                    {copying ? <Loader2 size={14} className="spin" /> : <Copy size={14} />}
+                  </button>
+                  {longStore.photos.length > 0 && (
+                    <HandoffMenu
+                      kind="raster"
+                      exclude="collage"
+                      sourceLabel="长拼图"
+                      buttonLabel="发送"
+                      size="sm"
+                      placement="up"
+                      getFiles={getLongHandoffFiles}
+                    />
+                  )}
+                </div>
+              </div>
             )}
           </aside>
 
@@ -400,6 +621,10 @@ export default function CollageWorkspace() {
                 store={longStore}
                 selectedTextId={selectedTextId}
                 onSelectText={setSelectedTextId}
+                onEditText={(id) => {
+                  setSelectedTextId(id)
+                  setLongSubTab('text')
+                }}
               />
             ) : (
               <>
@@ -409,6 +634,10 @@ export default function CollageWorkspace() {
                   onFilesDropped={handleDropped}
                   selectedTextId={selectedTextId}
                   onSelectText={setSelectedTextId}
+                  onEditText={(id) => {
+                    setSelectedTextId(id)
+                    setTab('text')
+                  }}
                 />
                 <PhotoTray
                   store={store}

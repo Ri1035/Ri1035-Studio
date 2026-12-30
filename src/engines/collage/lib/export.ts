@@ -101,3 +101,32 @@ export function supportsWebp(): Promise<boolean> {
     canvas.toBlob((blob) => resolve(!!blob && blob.type === 'image/webp'), 'image/webp')
   })
 }
+
+/** 将 PNG Blob 复制到系统剪贴板（非 PNG 格式会自动转成 PNG 兼容写入） */
+export async function copyBlobToClipboard(blob: Blob): Promise<void> {
+  if (typeof navigator === 'undefined' || !navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+    throw new Error('当前浏览器不支持图片剪贴板写入')
+  }
+  let pngBlob = blob
+  if (blob.type !== 'image/png') {
+    const url = URL.createObjectURL(blob)
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image()
+        el.onload = () => resolve(el)
+        el.onerror = () => reject(new Error('图片转码失败'))
+        el.src = url
+      })
+      const canvas = document.createElement('canvas')
+      canvas.width = img.naturalWidth
+      canvas.height = img.naturalHeight
+      const ctx = canvas.getContext('2d')
+      if (!ctx) throw new Error('无法初始化画布')
+      ctx.drawImage(img, 0, 0)
+      pngBlob = await canvasToBlob(canvas, 'image/png', 1)
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  }
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })])
+}

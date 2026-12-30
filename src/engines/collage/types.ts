@@ -91,11 +91,20 @@ export interface TextItem {
   shadowOffsetY: number
   /** 不透明度 0~1（默认 1） */
   opacity: number
+  /** 胶囊背景底色（空或 undefined 表示无底色） */
+  bgColor?: string
+  /** 胶囊背景内边距（设计像素，默认 14） */
+  bgPadding?: number
+  /** 胶囊背景圆角（设计像素，默认 14） */
+  bgRadius?: number
   /** 水平位置，相对画布宽度的比例 0~1（0=左，1=右，0.5=居中） */
   x: number
   /** 垂直位置，相对画布高度的比例 0~1 */
   y: number
 }
+
+/** 画布背景填充类型 */
+export type CanvasBgType = 'solid' | 'gradient' | 'blur'
 
 /** 画布样式 */
 export interface CanvasStyle {
@@ -113,6 +122,14 @@ export interface CanvasStyle {
   radius: number
   /** 背景色 */
   background: string
+  /** 背景填充模式：纯色 / 渐变 / 首图高斯模糊 */
+  bgType?: CanvasBgType
+  /** 渐变预设 id（bgType === 'gradient' 时生效） */
+  bgGradient?: string
+  /** 背景高斯模糊半径（设计像素，bgType === 'blur' 时生效） */
+  bgBlurAmount?: number
+  /** 图片格子立体阴影强度（设计像素，0 = 无阴影） */
+  cardShadow?: number
   /** 是否透明背景（导出 PNG/WebP 时有效） */
   transparent: boolean
   /**

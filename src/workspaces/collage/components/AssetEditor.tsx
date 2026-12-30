@@ -137,7 +137,7 @@ export function AssetEditor({ asset, sourceImage, onSave, onClose }: Props) {
     canvas.style.width = `${view.w}px`
     canvas.style.height = `${view.h}px`
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    drawEditScene(ctx, sourceImage, { rotation, flipH, flipV }, cropSize, layers, view.w, view.h, activeId)
+    drawEditScene(ctx, sourceImage, { rotation, flipH, flipV }, cropSize, layers, view.w, view.h, activeId, true)
   }, [view, sourceImage, rotation, flipH, flipV, cropSize, layers, activeId])
 
   // —— 键盘 ——
@@ -271,7 +271,7 @@ export function AssetEditor({ asset, sourceImage, onSave, onClose }: Props) {
       canvas.height = outSize.h
       const ctx = canvas.getContext('2d')
       if (!ctx) throw new Error('无法创建画布')
-      drawEditScene(ctx, sourceImage, { rotation, flipH, flipV }, cropSize, layers, outSize.w, outSize.h, null)
+      drawEditScene(ctx, sourceImage, { rotation, flipH, flipV }, cropSize, layers, outSize.w, outSize.h, null, false)
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
       if (!blob) throw new Error('导出失败')
       onSave(blob)
@@ -421,9 +421,24 @@ export function AssetEditor({ asset, sourceImage, onSave, onClose }: Props) {
   )
 }
 
+function drawEditorCheckerboard(ctx: CanvasRenderingContext2D, w: number, h: number, cell = 12): void {
+  ctx.save()
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, w, h)
+  ctx.fillStyle = '#e9edf2'
+  for (let y = 0; y < h; y += cell) {
+    for (let x = 0; x < w; x += cell) {
+      if (((x / cell) | 0) % 2 === ((y / cell) | 0) % 2) continue
+      ctx.fillRect(x, y, cell, cell)
+    }
+  }
+  ctx.restore()
+}
+
 /**
  * 渲染编辑场景（预览与导出共用，所见即所得）。
- * @param cropW cropH 裁切窗口的像素宽高（内容坐标），已是旋转/翻转后图像的比例裁切
+ * @param crop 裁切窗口的像素宽高（内容坐标），已是旋转/翻转后图像的比例裁切
+ * @param showCheckerboard 预览时用棋盘格标示透明底，导出时保留 Alpha 通道不涂白
  */
 function drawEditScene(
   ctx: CanvasRenderingContext2D,
@@ -434,42 +449,32 @@ function drawEditScene(
   outW: number,
   outH: number,
   activeId: string | null,
+  showCheckerboard: boolean,
 ): void {
   ctx.save()
   ctx.clearRect(0, 0, outW, outH)
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(0, 0, outW, outH)
+  if (showCheckerboard) {
+    drawEditorCheckerboard(ctx, outW, outH)
+  }
   ctx.imageSmoothingEnabled = true
   ctx.imageSmoothingQuality = 'high'
 
-  // 1) 旋转/翻转后的内容坐标系：源图按 rotation/flip 变换后，内容宽=crop 基准
-  // 做法：先算「未旋转源图」的绘制尺寸，让旋转后等于 crop.w × crop.h 的内容
-  // 源图绘制时以中心对齐；旋转 90 会交换宽高。
-  const rotated = transform.rotation % 180 !== 0
+  // 统一等比缩放因子：outSize 由 crop 等比缩放得来（outW / crop.w ≈ outH / crop.h），
+  // 先等比缩放再旋转与翻转，保证 90°/270° 旋转时完全不拉伸变形。
   const srcW = img.naturalWidth
   const srcH = img.naturalHeight
-  // 内容完整尺寸（旋转后）：crop 是旋转后内容的一部分，但旋转前 drawImage 需要源区域
-  // 简化正确模型：把「旋转后完整内容」缩放到 fit outW/outH，再 clip crop
-  // 由于 crop 保持中心（ratio 裁剪），完整内容中心 = crop 中心。
-  // 完整内容尺寸（旋转后）：
-  const contentFullW = rotated ? srcH : srcW
-  const contentFullH = rotated ? srcW : srcH
-  // 画布 = crop 部分放大到 outW×outH；因此完整内容在画布上的尺寸：
-  const fullOnCanvasW = (contentFullW / crop.w) * outW
-  const fullOnCanvasH = (contentFullH / crop.h) * outH
+  const uniformScale = Math.max(outW / Math.max(1, crop.w), outH / Math.max(1, crop.h))
 
   ctx.save()
-  // clip 到输出画布
   ctx.beginPath()
   ctx.rect(0, 0, outW, outH)
   ctx.clip()
-  // 内容中心位于画布中心（因为 crop 是中心裁切）
   ctx.translate(outW / 2, outH / 2)
-  ctx.scale(fullOnCanvasW / srcW, fullOnCanvasH / srcH)
+  ctx.scale(uniformScale, uniformScale)
   ctx.rotate((transform.rotation * Math.PI) / 180)
   if (transform.flipH) ctx.scale(-1, 1)
   if (transform.flipV) ctx.scale(1, -1)
-  ctx.drawImage(img, -srcW / 2, -srcH / 2)
+  ctx.drawImage(img, -srcW / 2, -srcH / 2, srcW, srcH)
   ctx.restore()
 
   // 2) 图层（基于输出画布比例坐标）
@@ -490,7 +495,7 @@ function drawEditScene(
       ctx.save()
       ctx.setLineDash([5, 4])
       ctx.lineWidth = 1.5
-      ctx.strokeStyle = '#2563eb'
+      ctx.strokeStyle = '#2192eb'
       ctx.translate(layer.x * outW, layer.y * outH)
       if (layer.rotation !== 0) ctx.rotate((layer.rotation * Math.PI) / 180)
       ctx.strokeRect(-w / 2 - 6, -fs / 2 - 6, w + 12, fs + 12)

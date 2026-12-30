@@ -15,7 +15,16 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import type { AssetOverlay, CellRect, PhotoTransform, TextItem } from '../../../engines/collage/types'
-import { DEFAULT_TRANSFORM, computeRatio, drawCollage, effectiveStyle } from '../../../engines/collage/lib/render'
+import {
+  DEFAULT_TRANSFORM,
+  computeRatio,
+  drawCollage,
+  drawRotatedSelectionBox,
+  effectiveStyle,
+  isPointInRotatedBox,
+  snapToCenter,
+  type RotatedBox,
+} from '../../../engines/collage/lib/render'
 import { solveLayout } from '../../../engines/collage/lib/geometry'
 import type { CollageStore } from '../hooks/useCollage'
 import { useI18n } from '../i18n'
@@ -28,6 +37,8 @@ interface Props {
   /** 当前选中的文字图层 id（用于高亮与拖拽） */
   selectedTextId: string | null
   onSelectText: (id: string | null) => void
+  /** 双击文字时打开文字编辑面板 */
+  onEditText?: (id: string) => void
 }
 
 interface PointerRecord {
@@ -86,7 +97,7 @@ function computePanGeometry(
   }
 }
 
-export function CollageStage({ store, onPickFiles, selectedTextId, onSelectText }: Props) {
+export function CollageStage({ store, onPickFiles, selectedTextId, onSelectText, onEditText }: Props) {
   const { t } = useI18n()
   const { scene, slots, updateTransform, resetTransform, removePhoto, swapSlots, texts, updateText, removeText, overlays, updateOverlay, removeOverlay } =
     store
@@ -107,6 +118,7 @@ export function CollageStage({ store, onPickFiles, selectedTextId, onSelectText 
   const [framePopupIndex, setFramePopupIndex] = useState<number | null>(null)
   const [selectedOverlayId, setSelectedOverlayId] = useState<string | null>(null)
   const [overlayBorderOpen, setOverlayBorderOpen] = useState(false)
+  const [snapGuides, setSnapGuides] = useState<{ x: boolean; y: boolean }>({ x: false, y: false })
 
   /**
    * 悬浮菜单「延迟消失」机制：
@@ -243,11 +255,10 @@ export function CollageStage({ store, onPickFiles, selectedTextId, onSelectText 
   }, [preview, scene])
 
   /**
-   * 计算某条文字在画布预览坐标系里的包围盒（用于命中测试与选中框）。
-   * 返回 null 表示该文字为空或无法定位。
+   * 计算某条文字在画布预览坐标系里的旋转包围盒（精确计入 rotation、胶囊底色、缩放与斜切）。
    */
-  const textBounds = useCallback(
-    (text: TextItem): { x: number; y: number; w: number; h: number } | null => {
+  const textBox = useCallback(
+    (text: TextItem): RotatedBox | null => {
       if (!text.content || preview.w <= 0) return null
       const canvas = canvasRef.current
       const ctx = canvas?.getContext('2d')
@@ -263,34 +274,39 @@ export function CollageStage({ store, onPickFiles, selectedTextId, onSelectText 
         maxW = Math.max(maxW, w)
       }
       const lineHeight = fontSize * (text.lineHeight ?? 1.25)
-      const h = lines.length * lineHeight * (text.scaleY ?? 1)
-      const cx = text.x * preview.w
-      const cy = text.y * preview.h
-      // 斜切按「中心为原点的水平剪切」计入外接盒：x 方向整体加宽 |tan| * 半高
-      const W = maxW * (text.scaleX ?? 1)
+      const padX = text.bgColor ? (text.bgPadding ?? 14) * 1.45 * scale * 2 : 0
+      const padY = text.bgColor ? (text.bgPadding ?? 14) * 0.72 * scale * 2 : 0
+      const h = (lines.length * lineHeight + padY) * (text.scaleY ?? 1)
+      const W = (maxW + padX) * (text.scaleX ?? 1)
       const shear = Math.abs(Math.tan(((text.skewX ?? 0) * Math.PI) / 180)) * h * 0.5
-      return { x: cx - W / 2 - shear, y: cy - h / 2, w: W + shear * 2, h }
+      return {
+        cx: text.x * preview.w,
+        cy: text.y * preview.h,
+        w: W + shear * 2,
+        h,
+        rotationDeg: text.rotation ?? 0,
+      }
     },
     [preview],
   )
 
-  /** 命中测试：返回鼠标位置下的文字图层 id（优先于格子命中） */
+  /** 命中测试：返回鼠标位置下的文字图层 id（支持任意旋转角度，上层优先） */
   const textAt = useCallback(
     (clientX: number, clientY: number): string | null => {
       const canvas = canvasRef.current
       if (!canvas) return null
       const rect = canvas.getBoundingClientRect()
+      if (rect.width <= 0 || rect.height <= 0) return null
       const x = (clientX - rect.left) * (preview.w / rect.width)
       const y = (clientY - rect.top) * (preview.h / rect.height)
-      // 从后往前遍历（上层优先）
       for (let i = texts.length - 1; i >= 0; i--) {
-        const b = textBounds(texts[i])
-        if (!b) continue
-        if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return texts[i].id
+        const box = textBox(texts[i])
+        if (!box) continue
+        if (isPointInRotatedBox(x, y, box, 6)) return texts[i].id
       }
       return null
     },
-    [texts, textBounds, preview],
+    [texts, textBox, preview],
   )
 
   /**
@@ -353,20 +369,34 @@ export function CollageStage({ store, onPickFiles, selectedTextId, onSelectText 
       checkerboard: scene.style.transparent,
     })
 
-    // 叠加选中文字的虚线框
+    // 叠加中心磁吸参考线（拖拽文字或浮层接近画布中线时显示）
+    if (snapGuides.x || snapGuides.y) {
+      ctx.save()
+      ctx.setLineDash([6, 4])
+      ctx.lineWidth = 1.5
+      if (snapGuides.x) {
+        ctx.strokeStyle = '#2192eb'
+        ctx.beginPath()
+        ctx.moveTo(preview.w / 2, 0)
+        ctx.lineTo(preview.w / 2, preview.h)
+        ctx.stroke()
+      }
+      if (snapGuides.y) {
+        ctx.strokeStyle = '#ff7b95'
+        ctx.beginPath()
+        ctx.moveTo(0, preview.h / 2)
+        ctx.lineTo(preview.w, preview.h / 2)
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
+
+    // 叠加选中文字的旋转虚线框
     if (selectedTextId) {
       const selectedText = texts.find((item) => item.id === selectedTextId)
       if (selectedText) {
-        const b = textBounds(selectedText)
-        if (b) {
-          const pad = 6
-          ctx.save()
-          ctx.setLineDash([5, 4])
-          ctx.lineWidth = 1.5
-          ctx.strokeStyle = '#2563eb'
-          ctx.strokeRect(b.x - pad, b.y - pad, b.w + pad * 2, b.h + pad * 2)
-          ctx.restore()
-        }
+        const box = textBox(selectedText)
+        if (box) drawRotatedSelectionBox(ctx, box, '#2192eb', 6)
       }
     }
 
@@ -386,7 +416,7 @@ export function CollageStage({ store, onPickFiles, selectedTextId, onSelectText 
         }
       }
     }
-  }, [scene, preview, selectedIndex, solved, selectedTextId, texts, textBounds, selectedOverlayId, overlays, overlayBounds])
+  }, [scene, preview, selectedIndex, solved, selectedTextId, texts, textBox, selectedOverlayId, overlays, overlayBounds, snapGuides])
 
   // —— 键盘快捷键 ——
   useEffect(() => {
@@ -588,7 +618,7 @@ export function CollageStage({ store, onPickFiles, selectedTextId, onSelectText 
   }
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    // 浮层素材拖拽
+    // 浮层素材拖拽（带中心磁吸参考线）
     const od = overlayDrag.current
     if (od && od.pointerId === e.pointerId) {
       const dx = e.clientX - od.startX
@@ -597,16 +627,15 @@ export function CollageStage({ store, onPickFiles, selectedTextId, onSelectText 
       od.moved = true
       const rect = canvasRef.current?.getBoundingClientRect()
       if (!rect || rect.width <= 0 || rect.height <= 0) return
-      scheduleCommit(() =>
-        updateOverlay(od.overlayId, {
-          x: clamp01(od.startOvX + dx / rect.width),
-          y: clamp01(od.startOvY + dy / rect.height),
-        }),
-      )
+      const snapped = snapToCenter(clamp01(od.startOvX + dx / rect.width), clamp01(od.startOvY + dy / rect.height))
+      scheduleCommit(() => {
+        updateOverlay(od.overlayId, { x: snapped.x, y: snapped.y })
+        setSnapGuides({ x: snapped.snapX, y: snapped.snapY })
+      })
       return
     }
 
-    // 文字拖拽
+    // 文字拖拽（带中心磁吸参考线）
     const td = textDrag.current
     if (td && td.pointerId === e.pointerId) {
       const dx = e.clientX - td.startX
@@ -615,10 +644,11 @@ export function CollageStage({ store, onPickFiles, selectedTextId, onSelectText 
       td.moved = true
       const rect = canvasRef.current?.getBoundingClientRect()
       if (!rect || rect.width <= 0 || rect.height <= 0) return
-      // 屏幕像素位移 → 画布比例位移（canvas CSS 宽即 preview.w，对应 x 比例 0~1）
-      const nx = td.startTextX + dx / rect.width
-      const ny = td.startTextY + dy / rect.height
-      scheduleCommit(() => updateText(td.textId, { x: clamp01(nx), y: clamp01(ny) }))
+      const snapped = snapToCenter(clamp01(td.startTextX + dx / rect.width), clamp01(td.startTextY + dy / rect.height))
+      scheduleCommit(() => {
+        updateText(td.textId, { x: snapped.x, y: snapped.y })
+        setSnapGuides({ x: snapped.snapX, y: snapped.snapY })
+      })
       return
     }
 
@@ -692,12 +722,14 @@ export function CollageStage({ store, onPickFiles, selectedTextId, onSelectText 
     // 浮层素材拖拽结束
     if (overlayDrag.current && overlayDrag.current.pointerId === e.pointerId) {
       overlayDrag.current = null
+      setSnapGuides({ x: false, y: false })
       return
     }
 
     // 文字拖拽结束
     if (textDrag.current && textDrag.current.pointerId === e.pointerId) {
       textDrag.current = null
+      setSnapGuides({ x: false, y: false })
       return
     }
 
@@ -726,8 +758,8 @@ export function CollageStage({ store, onPickFiles, selectedTextId, onSelectText 
     }
   }
 
-  // ---------- 悬浮工具条 ----------
-  const toolbarIndex = hoverIndex ?? null
+  // ---------- 悬浮/选中工具条（悬停优先，触屏点选时自动回退到 selectedIndex） ----------
+  const toolbarIndex = hoverIndex ?? selectedIndex
   const toolbarPhoto = toolbarIndex != null ? slots[toolbarIndex] : null
   const toolbarCell = toolbarIndex != null && solved ? solved.cells[solved.names[toolbarIndex]] : null
   const toolbarTransform = toolbarPhoto ? (store.transforms[toolbarPhoto.id] ?? DEFAULT_TRANSFORM) : null
@@ -735,6 +767,13 @@ export function CollageStage({ store, onPickFiles, selectedTextId, onSelectText 
   const toolbarCellName = toolbarIndex != null && solved ? (solved.names[toolbarIndex] ?? null) : null
   const toolbarTrack = (toolbarCellName ? store.cellTrack[toolbarCellName] : undefined) ?? { w: 1, h: 1 }
   const isFrameTracked = Math.abs(toolbarTrack.w - 1) > 1e-6 || Math.abs(toolbarTrack.h - 1) > 1e-6
+
+  // 防越界水平锚点：确保贴近边缘格子的浮动条不会伸出画布可视区
+  const clampAnchorX = (rawX: number, halfPad: number) =>
+    preview.w <= halfPad * 2 ? preview.w / 2 : clamp(rawX, halfPad, preview.w - halfPad)
+
+  // 当视口较窄或画布宽度过窄（如瘦高竖图）时，悬浮工具条与缩放条停靠在画布容器顶/底，避免挤压重叠
+  const useDockedBars = (box.w > 0 && box.w <= 600) || (preview.w > 0 && preview.w < 260)
 
   // ---------- 选中图片控制条（单图缩放 / 适应 / 居中 / 还原） ----------
   const selectedPhoto = selectedIndex != null ? slots[selectedIndex] : null
@@ -773,17 +812,25 @@ export function CollageStage({ store, onPickFiles, selectedTextId, onSelectText 
           onPointerMove={onPointerMove}
           onPointerUp={finishGesture}
           onPointerCancel={finishGesture}
+          onDoubleClick={(e) => {
+            const id = textAt(e.clientX, e.clientY)
+            if (id && onEditText) onEditText(id)
+          }}
           style={{ cursor: toolbarPhoto ? 'grab' : 'pointer' }}
         />
 
         {/* 选中单图时的调整控制条：缩放滑块 + 适应/居中/还原 */}
         {selectedPhoto && selectedCell && selectedTransform && (
           <div
-            className="slot-adjustbar"
-            style={{
-              left: selectedCell.x + selectedCell.w / 2,
-              top: selectedCell.y + selectedCell.h - 10,
-            }}
+            className={`slot-adjustbar${useDockedBars ? ' is-docked' : ''}`}
+            style={
+              useDockedBars
+                ? undefined
+                : {
+                    left: clampAnchorX(selectedCell.x + selectedCell.w / 2, 130),
+                    top: clamp(selectedCell.y + selectedCell.h - 10, 44, Math.max(44, preview.h - 6)),
+                  }
+            }
             onPointerEnter={() => {
               cancelHoverTimer()
               if (hoverIndex !== selectedIndex) setHoverIndex(selectedIndex)
@@ -840,11 +887,15 @@ export function CollageStage({ store, onPickFiles, selectedTextId, onSelectText 
 
         {toolbarCell && toolbarIndex != null && (
           <div
-            className="toolbar-group"
-            style={{
-              left: toolbarCell.x + toolbarCell.w / 2,
-              top: toolbarCell.y + 8,
-            }}
+            className={`toolbar-group${useDockedBars ? ' is-docked' : ''}`}
+            style={
+              useDockedBars
+                ? undefined
+                : {
+                    left: clampAnchorX(toolbarCell.x + toolbarCell.w / 2, 110),
+                    top: clamp(toolbarCell.y + 8, 6, Math.max(6, preview.h - 42)),
+                  }
+            }
             onPointerEnter={() => {
               cancelHoverTimer()
               setHoverIndex(toolbarIndex)
